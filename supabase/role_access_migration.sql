@@ -81,7 +81,7 @@ with check (created_by=auth.uid() and public.can_access_lead(lead_id));
 drop policy if exists targets_scope on public.targets;
 create policy targets_scope on public.targets for all to authenticated
 using (public.is_admin() or (public.is_manager() and public.can_access_profile(user_id)) or user_id=auth.uid())
-with check (created_by=auth.uid() and (public.is_admin() or public.is_manager()));
+with check (created_by=auth.uid() and (public.is_admin() or (public.is_manager() and public.can_access_profile(user_id))));
 
 -- Team messages: admin and managers can see all company updates; executives see only their own messages.
 drop policy if exists messages_read on public.team_messages;
