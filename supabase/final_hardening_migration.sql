@@ -88,11 +88,14 @@ using (public.is_admin() or created_by=auth.uid());
 grant execute on function public.is_in_my_team(uuid) to authenticated;
 grant execute on function public.can_access_profile(uuid) to authenticated;
 
--- Prevent two active booking records for the same project + plot/unit.
--- If this fails, resolve duplicate active bookings first; it will not delete data.
-create unique index if not exists crm_active_plot_booking_unique
-on public.crm_records ((lower(payload->>'project')), (lower(payload->>'unit')))
+-- Prevent active project/unit duplicates using the same normalized index as the standalone booking guard.
+-- Applying both migration files is idempotent and does not create overlapping indexes.
+-- If existing duplicates block this index, resolve them before applying; no data is deleted.
+create unique index if not exists crm_records_active_booking_project_unit_uq
+on public.crm_records (lower(btrim(payload->>'project')), lower(btrim(payload->>'unit')))
 where record_type='booking'
-  and coalesce(lower(payload->>'status'),'') not in ('cancelled','rejected','lost');
+  and coalesce(lower(payload->>'status'),'') not in ('cancelled','rejected','lost')
+  and nullif(btrim(payload->>'project'),'') is not null
+  and nullif(btrim(payload->>'unit'),'') is not null;
 
 commit;
