@@ -217,3 +217,14 @@ test('live preflight audits all-table RLS, privileged grants and function exposu
   assert.match(livePreflight, /Migration inventory/);
   assert.match(livePreflight, /crm_active_plot_booking_unique/);
 });
+
+test('team leaders and managers insert/update leads within recursive reporting scope', () => {
+  assert.ok(hardening.includes('create policy leads_insert_self on public.leads for insert to authenticated'));
+  assert.ok(hardening.includes('with check (created_by=auth.uid() and (assigned_to=auth.uid() or public.is_admin() or public.is_in_my_team(assigned_to)))'));
+  assert.ok(hardening.includes('create policy leads_update_scope on public.leads for update to authenticated'));
+  assert.ok(hardening.includes('with check (public.is_admin() or assigned_to=auth.uid() or public.is_in_my_team(assigned_to))'));
+});
+
+test('manager target writes are limited to accessible profiles', () => {
+  assert.ok(roles.includes('with check (created_by=auth.uid() and (public.is_admin() or (public.is_manager() and public.can_access_profile(user_id))));'));
+});
