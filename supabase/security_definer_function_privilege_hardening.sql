@@ -14,13 +14,21 @@ revoke execute on function public.is_manager() from public, anon;
 revoke execute on function public.is_partner() from public, anon;
 
 grant execute on function public.can_access_lead(uuid) to authenticated;
+grant execute on function public.can_access_lead(uuid) to service_role;
 grant execute on function public.can_access_profile(uuid) to authenticated;
+grant execute on function public.can_access_profile(uuid) to service_role;
 grant execute on function public.current_partner_id() to authenticated;
+grant execute on function public.current_partner_id() to service_role;
 grant execute on function public.current_role() to authenticated;
+grant execute on function public.current_role() to service_role;
 grant execute on function public.is_admin() to authenticated;
+grant execute on function public.is_admin() to service_role;
 grant execute on function public.is_in_my_team(uuid) to authenticated;
+grant execute on function public.is_in_my_team(uuid) to service_role;
 grant execute on function public.is_manager() to authenticated;
+grant execute on function public.is_manager() to service_role;
 grant execute on function public.is_partner() to authenticated;
+grant execute on function public.is_partner() to service_role;
 
 -- Trigger/event-trigger functions are not meant to be invoked via PostgREST RPC.
 -- PostgreSQL still invokes trigger functions when their triggers fire after these revokes.
