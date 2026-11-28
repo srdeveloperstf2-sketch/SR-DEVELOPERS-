@@ -95,9 +95,9 @@ test('Android workflow validates code, Firebase config and artifact', () => {
 });
 
 test('Android regression CI includes FCM deployment workflow-only changes', () => {
-  const prPaths = workflow.match(/pull_request:[\\s\\S]*?paths:\\s*([\\s\\S]*?)\\n  push:/);
-  assert.ok(prPaths, 'Android workflow must define a pull_request path filter');
-  assert.match(prPaths[1], /supabase-fcm-deploy\\.yml/);
+  const prTriggerSection = workflow.split('\\n  push:')[0];
+  assert.ok(prTriggerSection.includes('pull_request:'), 'Android workflow must define a pull_request path filter');
+  assert.ok(prTriggerSection.includes('.github/workflows/supabase-fcm-deploy.yml'), 'FCM deploy workflow must be in the PR path filter');
   assert.match(fcmDeployWorkflow, /workflow_dispatch:/);
 });
 
