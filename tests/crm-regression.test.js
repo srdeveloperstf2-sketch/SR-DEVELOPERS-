@@ -136,3 +136,11 @@ test('auth emits readiness once and native app skips service-worker registration
   assert.match(html, /!window\.Capacitor\?\.isNativePlatform\?\./);
   assert.match(read('sw.js'), /sr-crm-v46/);
 });
+
+test('security-definer privilege hardening migration restricts public RPC and preserves authenticated helpers', () => {
+  const sql = read('supabase/security_definer_function_privilege_hardening.sql');
+  assert.match(sql, /revoke execute on function public\\.sr_notify_admins/);
+  assert.match(sql, /from public, anon, authenticated/);
+  assert.match(sql, /grant execute on function public\\.can_access_lead\\(uuid\\) to authenticated/);
+  assert.match(sql, /grant execute on function public\\.is_admin\\(\\) to authenticated/);
+});
