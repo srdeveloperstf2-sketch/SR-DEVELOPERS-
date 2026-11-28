@@ -61,17 +61,18 @@ jobs:
           cp assets/sr-developers-logo.svg www/assets/
           cp supabase/config.js www/supabase/config.js
 
-      - name: Configure Firebase for Android push (optional)
+      - name: Require and validate Firebase config for production FCM
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
-            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > google-services.json
-            node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('google-services.json','utf8'));if(!j.project_info?.project_id||!j.client?.some(c=>c.client_info?.android_client_info?.package_name==='in.srdevelopers.crm')){console.error('Firebase JSON does not match Android package in.srdevelopers.crm');process.exit(2)}"
-            echo "Firebase Android config validated."
-          else
-            echo "::warning::Missing GOOGLE_SERVICES_JSON_BASE64 GitHub secret. APK can build, but FCM push registration will not work on Android until Firebase config is added."
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            echo "::error::Missing GOOGLE_SERVICES_JSON_BASE64 GitHub secret. Production release is blocked until Firebase is configured."
+            exit 1
           fi
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > google-services.json
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('google-services.json','utf8'));if(!j.project_info?.project_id||!j.client?.some(c=>c.client_info?.android_client_info?.package_name==='in.srdevelopers.crm')){console.error('Firebase JSON does not match Android package in.srdevelopers.crm');process.exit(2)}"
+          echo "Firebase Android config validated."
       - name: Create Android project
         run: npx cap add android
 
