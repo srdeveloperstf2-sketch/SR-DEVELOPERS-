@@ -223,6 +223,10 @@ test('active booking uniqueness is enforced by the database and preflight', () =
   assert.match(bookingGuard, /raise exception/i);
   assert.match(livePreflight, /crm_records_active_booking_project_unit_uq/);
   assert.match(livePreflight, /Active booking uniqueness index/);
+  assert.match(hardening, /create unique index if not exists crm_records_active_booking_project_unit_uq/i);
+  assert.match(hardening, /lower\(btrim\(payload->>'project'\)\)/i);
+  assert.match(hardening, /lower\(btrim\(payload->>'unit'\)\)/i);
+  assert.doesNotMatch(hardening, /crm_active_plot_booking_unique/i);
 });
 
 test('booking conflict key normalizes project and unit case/whitespace', () => {
