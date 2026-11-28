@@ -98,6 +98,16 @@ test('Supabase live preflight report is read-only and checks critical backend ga
   assert.match(preflight, /Security helper public/);
 });
 
+test('Notification badge refreshes from database instead of stale incrementing', () => {
+  const notifications = read('notifications.js');
+  assert.match(notifications, /Re-query authoritative unread rows/);
+  assert.match(notifications, /\.on\('postgres_changes'.*load\(\)/s);
+});
+
+test('FCM dispatcher recovers processing jobs with missing claim timestamp', () => {
+  assert.match(delivery, /claimed_at\.is\.null,claimed_at\.lt\./);
+});
+
 test('FCM cron setup uses Supabase Vault and schedules a single named job', () => {
   const setupSql = read('supabase/fcm_cron_setup.sql');
   assert.match(setupSql, /crm_project_url/);
