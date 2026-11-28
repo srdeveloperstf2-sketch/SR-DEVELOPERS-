@@ -41,4 +41,8 @@ revoke execute on function public.sr_notify_new_lead_record() from public, anon,
 revoke execute on function public.sr_notify_new_signup_request() from public, anon, authenticated;
 revoke execute on function public.sr_notify_new_staff_profile() from public, anon, authenticated;
 
+-- Prevent newly-created public functions from inheriting broad API execute defaults.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+
 commit;

@@ -24,6 +24,7 @@ declare
   ensure_rls_trigger_exists boolean := false;
   unsafe_table_privilege_count integer := 0;
   unsafe_default_table_privilege_count integer := 0;
+  unsafe_default_function_privilege_count integer := 0;
   anon_definer_exec_count integer := 0;
   auth_notification_exec_count integer := 0;
   migration_count integer := -1;
@@ -89,6 +90,21 @@ begin
   insert into srcrm_preflight_report values ('API default table privilege audit',
     case when unsafe_default_table_privilege_count=0 then 'PASS' else 'FAIL' end,
     'Future table grants with RLS-bypassing privileges found: '||unsafe_default_table_privilege_count::text);
+
+  -- Audit effective default function EXECUTE ACLs, including built-in defaults when no override exists.
+  select count(*) into unsafe_default_function_privilege_count
+    from pg_roles function_owner
+    join pg_namespace schema on schema.nspname='public'
+    left join pg_default_acl d on d.defaclrole=function_owner.oid
+      and d.defaclnamespace=schema.oid and d.defaclobjtype='f'
+    cross join lateral aclexplode(coalesce(d.defaclacl,acldefault('f',function_owner.oid))) acl
+    left join pg_roles grantee on grantee.oid=acl.grantee
+    where function_owner.rolname in ('postgres','supabase_admin')
+      and (acl.grantee=0 or grantee.rolname in ('anon','authenticated'))
+      and acl.privilege_type='EXECUTE';
+  insert into srcrm_preflight_report values ('API default function privilege audit',
+    case when unsafe_default_function_privilege_count=0 then 'PASS' else 'FAIL' end,
+    'Future public function execute grants to PUBLIC/anon/authenticated: '||unsafe_default_function_privilege_count::text);
 
   select count(*) into anon_definer_exec_count
     from pg_proc p join pg_namespace n on n.oid=p.pronamespace
