@@ -50,14 +50,19 @@ begin
     insert into srcrm_preflight_report values ('CRM cloud columns',case when coalesce(array_length(missing,1),0)=0 then 'PASS' else 'FAIL' end,
       case when coalesce(array_length(missing,1),0)=0 then 'Required sync columns present' else 'Missing: '||array_to_string(missing,', ') end);
     execute $q$select count(*) from (
-      select lower(payload->>'project'),lower(payload->>'unit') from public.crm_records
+      select lower(btrim(payload->>'project')),lower(btrim(payload->>'unit')) from public.crm_records
       where record_type='booking'
       and coalesce(lower(payload->>'status'),'') not in ('cancelled','rejected','lost')
-      group by lower(payload->>'project'),lower(payload->>'unit') having count(*)>1
+      and nullif(btrim(payload->>'project'),'') is not null
+      and nullif(btrim(payload->>'unit'),'') is not null
+      group by lower(btrim(payload->>'project')),lower(btrim(payload->>'unit')) having count(*)>1
     ) duplicate_groups$q$ into duplicate_booking_count;
     insert into srcrm_preflight_report values ('Duplicate active plot/unit bookings',
       case when duplicate_booking_count=0 then 'PASS' else 'WARN' end,
       'Duplicate groups found: '||duplicate_booking_count::text);
+    insert into srcrm_preflight_report values ('Active booking uniqueness index',
+      case when to_regclass('public.crm_records_active_booking_project_unit_uq') is not null then 'PASS' else 'FAIL' end,
+      case when to_regclass('public.crm_records_active_booking_project_unit_uq') is not null then 'Unique index prevents concurrent active project/unit duplicates' else 'Unique index missing; app-only checks are not concurrency-safe' end);
   end if;
 
   if to_regclass('public.admin_notifications') is not null then

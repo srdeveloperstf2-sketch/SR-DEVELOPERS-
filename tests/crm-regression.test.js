@@ -11,6 +11,9 @@ const delivery = read('supabase/functions/deliver-crm-push/index.ts');
 const roles = read('supabase/role_access_migration.sql');
 const hardening = read('supabase/final_hardening_migration.sql');
 const workflow = read('.github/workflows/android-apk.yml');
+const app = read('app.js');
+const livePreflight = read('supabase/live_preflight_readonly.sql');
+const bookingGuard = read('supabase/booking_duplicate_guard_migration.sql');
 const publicTableHardening = read('supabase/public_table_privilege_hardening.sql');
 
 test('auth session verifies active staff profile', () => {
@@ -180,4 +183,15 @@ test('public API roles cannot truncate or maintain public tables', () => {
   assert.match(publicTableHardening, /revoke truncate, maintain, trigger, references on all tables in schema public from anon, authenticated/i);
   assert.match(publicTableHardening, /alter default privileges for role postgres in schema public revoke truncate, maintain, trigger, references on tables from anon, authenticated/i);
   assert.match(publicTableHardening, /alter default privileges for role supabase_admin in schema public revoke truncate, maintain, trigger, references on tables from anon, authenticated/i);
+});
+
+
+test('active booking uniqueness is enforced by the database and preflight', () => {
+  assert.match(app, /const conflict=db\.bookings\.find/);
+  assert.match(bookingGuard, /create unique index if not exists crm_records_active_booking_project_unit_uq/i);
+  assert.match(bookingGuard, /lower\(btrim\(payload->>'project'\)\)/i);
+  assert.match(bookingGuard, /lower\(btrim\(payload->>'unit'\)\)/i);
+  assert.match(bookingGuard, /raise exception/i);
+  assert.match(livePreflight, /crm_records_active_booking_project_unit_uq/);
+  assert.match(livePreflight, /Active booking uniqueness index/);
 });
