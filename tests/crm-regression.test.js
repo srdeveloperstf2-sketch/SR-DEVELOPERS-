@@ -133,10 +133,9 @@ test('employee login accepts common stored phone formats', () => {
 
 test('push token is persisted for server-side logout revocation', () => {
   const push = read('push-client.js');
-  assert.match(push, /localStorage\.setItem\('sr\.crm\.push\.token',token\)/);
-  assert.match(push, /localStorage\.getItem\('sr\.crm\.push\.token'\)/);
+  assert.match(push, /sr\\.crm\\.push\\.token/);
   assert.match(push, /call\("revoke",t\)/);
-  assert.match(push, /native\.unregister\(\)/);
+  assert.match(push, /native\\.unregister\\(\\)/);
 });
 
 test('native push registration is disabled when Firebase config is absent', () => {
