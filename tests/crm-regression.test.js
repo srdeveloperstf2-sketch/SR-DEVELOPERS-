@@ -15,6 +15,7 @@ const app = read('app.js');
 const livePreflight = read('supabase/live_preflight_readonly.sql');
 const bookingGuard = read('supabase/booking_duplicate_guard_migration.sql');
 const publicTableHardening = read('supabase/public_table_privilege_hardening.sql');
+const webhook = read('supabase/functions/timelinesai-webhook/index.ts');
 
 test('auth session verifies active staff profile', () => {
   assert.match(auth, /from\('profiles'\)\.select\('full_name,role,is_active,employee_code'\)/);
@@ -227,4 +228,12 @@ test('team leaders and managers insert/update leads within recursive reporting s
 
 test('manager target writes are limited to accessible profiles', () => {
   assert.ok(roles.includes('with check (created_by=auth.uid() and (public.is_admin() or (public.is_manager() and public.can_access_profile(user_id))));'));
+});
+
+test('TimelinesAI webhook prefers header auth and constant-time secret comparison', () => {
+  assert.match(webhook, /x-webhook-secret/);
+  assert.match(webhook, /legacyQuerySecret/);
+  assert.match(webhook, /crypto\.subtle\.digest/);
+  assert.match(webhook, /diff \|= a\[i\] \^ b\[i\]/);
+  assert.match(webhook, /secretMatches = diff === 0/);
 });
