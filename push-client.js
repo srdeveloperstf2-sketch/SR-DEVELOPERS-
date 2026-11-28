@@ -35,7 +35,11 @@
   await native.addListener("registration",async ({value})=>{
    const token=String(value||"").trim();if(!token)return;
    registeredToken=token;
-   try{await call("register",token);console.info("CRM push token registered (token not logged)")}catch(e){console.error("Push token registration error",e)}
+   try{
+    await call("register",token);
+    try{localStorage.setItem("sr.crm.push.token",token)}catch(storageError){console.warn("Push token local persistence unavailable",storageError)}
+    console.info("CRM push token registered (token not logged)")
+   }catch(e){console.error("Push token registration error",e)}
   });
   await native.addListener("registrationError",e=>console.error("Push registration error",e));
   await native.addListener("pushNotificationReceived",n=>{showForegroundAlert(n);window.dispatchEvent(new CustomEvent("sr-push-received",{detail:n}));});
@@ -59,8 +63,17 @@
   finally{registering=false}
  }
  async function revoke(){
-  const t=registeredToken;registeredToken=null;ready=false;
-  if(t){try{await call("revoke",t)}catch(e){console.warn("Token revocation deferred; server token cleanup required",e)}}
+  let t=registeredToken;
+  try{if(!t)t=localStorage.getItem("sr.crm.push.token")}catch{}
+  ready=false;
+  if(t){
+   try{
+    await call("revoke",t);
+    registeredToken=null;
+    try{localStorage.removeItem("sr.crm.push.token")}catch{}
+    if(native.unregister)await native.unregister();
+   }catch(e){console.warn("Token revocation deferred; server token cleanup required",e)}
+  }else registeredToken=null;
  }
  window.addEventListener("sr-auth-ready",register);
  window.addEventListener("sr-auth-logout",revoke);
