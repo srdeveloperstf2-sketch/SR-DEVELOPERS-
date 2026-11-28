@@ -107,11 +107,8 @@
         .on('postgres_changes',{event:'INSERT',schema:'public',table:'admin_notifications',filter:'recipient_id=eq.'+currentId},payload=>{
           playAlert();
           const panel=document.getElementById('srAdminNoticePanel');
-          if(panel&&!panel.hidden)load();else{
-            const count=document.getElementById('srAdminUnread');
-            const old=Number(count?.textContent||0);
-            if(count){count.textContent=String(old+1);count.hidden=false;}
-          }
+          // Re-query authoritative unread rows instead of incrementing a potentially stale badge.
+          load();
         }).subscribe();
     }catch(err){console.warn('Team notification realtime:',err);}
     timer=setInterval(load,30000);
