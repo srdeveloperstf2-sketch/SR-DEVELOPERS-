@@ -44,10 +44,10 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SERVICE_ROLE_KEY");
     const resendKey = Deno.env.get("RESEND_API_KEY");
-    const from = Deno.env.get("REPORT_FROM_EMAIL");
+    const from = Deno.env.get("REPORT_FROM_EMAIL") || "S.R. Developers CRM <onboarding@resend.dev>";
     const to = Deno.env.get("ADMIN_REPORT_EMAIL") || "srdeveloperstf2@gmail.com";
-    if (!supabaseUrl || !serviceKey || !resendKey || !from) {
-      return response({ error: "Missing required function secrets: Supabase URL/key, RESEND_API_KEY or REPORT_FROM_EMAIL" }, 503);
+    if (!supabaseUrl || !serviceKey || !resendKey) {
+      return response({ error: "Missing required function secrets: Supabase URL/key or RESEND_API_KEY" }, 503);
     }
 
     const supabase = createClient(supabaseUrl, serviceKey, {
