@@ -47,6 +47,11 @@ returns boolean language sql stable security definer set search_path=public,auth
 $func$;
 grant execute on function public.can_access_lead(uuid) to authenticated;
 
+-- Team Leaders and Managers may assign new leads to members in their recursive team.
+drop policy if exists leads_insert_self on public.leads;
+create policy leads_insert_self on public.leads for insert to authenticated
+with check (created_by=auth.uid() and (assigned_to=auth.uid() or public.is_admin() or public.is_in_my_team(assigned_to)));
+
 -- Team Leaders and Managers may update leads within their recursive reporting scope.
 -- Keep reassignment constrained to self/team/admin so scope cannot be escalated.
 drop policy if exists leads_update_scope on public.leads;
