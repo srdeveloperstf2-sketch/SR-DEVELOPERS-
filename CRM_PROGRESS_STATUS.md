@@ -86,3 +86,13 @@ The web deployment and debug APK build are successful. The application is NOT ye
 2. Capture and verify a current Supabase database backup and live schema inventory before any database change.
 3. Reconcile Auth users against profiles, preserving all existing trial accounts and CRM records; prepare a proposed archive/deactivation list for Admin approval.
 4. Deploy and verify only the reviewed Edge Function changes; then test one approved test employee without touching the existing Admin login.
+
+
+## Fresh CI and release audit — 28 November 2026
+- Audited current main commit: `51afd93f19789219c11a3b86c64895c76092e8c5`.
+- Android Debug workflow #393: **PASS**. JS syntax checks and CRM security/notification regression tests passed; debug APK built and uploaded.
+- GitHub Pages deployment #532: **PASS**.
+- Signed Android Release workflow #46: **FAIL / external blocker** at required Firebase validation. GitHub Actions secret `GOOGLE_SERVICES_JSON_BASE64` is missing. Syntax and regression test steps passed; release build/sign/upload skipped.
+- Latest Supabase Edge deployment #5: **FAIL / external credential blocker**. Supabase CLI login step succeeded, but function listing returned HTTP 401 `Invalid access token` repeatedly; deployment did not proceed.
+- No live database, account, or customer records changed during this review.
+- Live RLS/schema/backup, Edge Function deployment, cron/Vault, FCM delivery on a real Android device, and signed keystore verification remain not certified.
