@@ -106,7 +106,6 @@
       channel=client.channel('sr-team-notifications-'+currentId)
         .on('postgres_changes',{event:'INSERT',schema:'public',table:'admin_notifications',filter:'recipient_id=eq.'+currentId},payload=>{
           playAlert();
-          const panel=document.getElementById('srAdminNoticePanel');
           // Re-query authoritative unread rows instead of incrementing a potentially stale badge.
           load();
         }).subscribe();
