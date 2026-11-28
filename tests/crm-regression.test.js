@@ -143,4 +143,5 @@ test('security-definer privilege hardening migration restricts public RPC and pr
   assert.match(sql, /from public, anon, authenticated/);
   assert.match(sql, /grant execute on function public[.]can_access_lead[(]uuid[)] to authenticated/);
   assert.match(sql, /grant execute on function public[.]is_admin[(][)] to authenticated/);
+  assert.match(sql, /grant execute on function public[.]is_admin[(][)] to service_role/);
 });
