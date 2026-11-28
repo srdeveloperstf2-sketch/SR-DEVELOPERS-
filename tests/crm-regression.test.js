@@ -206,3 +206,12 @@ test('booking conflict key normalizes project and unit case/whitespace', () => {
   assert.match(app, /normalizeBookingKey\\(x\\.project\\)===normalizeBookingKey\\(project\\)/);
   assert.match(app, /normalizeBookingKey\\(x\\.unit\\)===normalizeBookingKey\\(unit\\)/);
 });
+
+test('team leader and manager lead updates use recursive reporting scope', () => {
+  assert.ok(hardening.includes('create policy leads_update_scope on public.leads for update to authenticated'));
+  assert.ok(hardening.includes('with check (public.is_admin() or assigned_to=auth.uid() or public.is_in_my_team(assigned_to))'));
+});
+
+test('manager target writes are limited to accessible profiles', () => {
+  assert.match(roles, /with check \(created_by=auth\.uid\(\) and \(public\.is_admin\(\) or \(public\.is_manager\(\) and public\.can_access_profile\(user_id\)\)\)\);/);
+});
