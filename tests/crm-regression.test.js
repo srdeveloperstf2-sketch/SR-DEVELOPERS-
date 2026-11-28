@@ -279,3 +279,29 @@ test('TimelinesAI webhook prefers header auth and constant-time secret compariso
   assert.match(webhook, /diff \|= a\[i\] \^ b\[i\]/);
   assert.match(webhook, /secretMatches = diff === 0/);
 });
+
+
+test('inactive profile logout passes JWT to push revocation before sign-out', () => {
+  const start = auth.indexOf('if(error || !data || !data.is_active){');
+  const end = auth.indexOf('\n    try {', start);
+  assert.ok(start >= 0 && end > start, 'inactive-profile branch must be located');
+  const branch = auth.slice(start, end);
+  const logoutEvent = branch.indexOf("new CustomEvent('sr-auth-logout'");
+  const signOut = branch.indexOf('client.auth.signOut()');
+  assert.ok(logoutEvent >= 0 && signOut > logoutEvent, 'logout event must fire before sign-out');
+  assert.match(branch, /accessToken:session\?\.access_token/);
+  assert.match(branch, /showGate\(false\)/);
+  const push = read('push-client.js');
+  assert.match(push, /accessTokenOverride/);
+  assert.match(push, /detail\?\.accessToken/);
+  assert.match(push, /call\("revoke",t,\{\},accessTokenOverride\)/);
+  const explicitLogout = auth.slice(auth.indexOf("signOut.addEventListener('click'"));
+  assert.match(explicitLogout, /getSession\(\)/);
+  assert.match(explicitLogout, /accessToken:data\?\.session\?\.access_token/);
+});
+
+test('inactive CRM profiles may revoke own push tokens but cannot register', () => {
+  assert.match(registerPush, /if\(profileError\|\|!profile\)return reply\(\{error:"CRM staff profile required"\},403\)/);
+  assert.match(registerPush, /if\(action==="register"&&!profile\.is_active\)return reply\(\{error:"Active CRM staff account required"\},403\)/);
+  assert.match(registerPush, /eq\("user_id",user\.id\)\.eq\("token",token\)/);
+});
