@@ -2,6 +2,26 @@
  const native=window.Capacitor?.Plugins?.PushNotifications;
  let registeredToken=null,ready=false,registering=false,listenersInstalled=false;
  const config=window.SR_SUPABASE_CONFIG||{};
+ function showForegroundAlert(n){
+  try{
+   const title=String(n?.title||n?.notification?.title||"S.R. Developers CRM Notification").slice(0,120);
+   const body=String(n?.body||n?.notification?.body||"नई CRM activity").slice(0,500);
+   let el=document.getElementById("srForegroundPushAlert");
+   if(!el){
+    const style=document.createElement("style");
+    style.textContent=`#srForegroundPushAlert{position:fixed;top:12px;left:12px;right:12px;z-index:100000;background:#145b3d;color:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px #0004;font:14px system-ui;display:flex;gap:12px;align-items:flex-start}#srForegroundPushAlert button{border:0;background:transparent;color:white;font-size:20px;cursor:pointer}#srForegroundPushAlert strong{display:block;margin-bottom:4px}`;
+    document.head.appendChild(style);
+    el=document.createElement("div");el.id="srForegroundPushAlert";el.setAttribute("role","alert");el.setAttribute("aria-live","assertive");
+    el.innerHTML='<div style="flex:1;min-width:0"><strong></strong><span></span></div><button type="button" aria-label="Close notification">×</button>';
+    el.querySelector("button").onclick=()=>el.remove();document.body.appendChild(el);
+   }
+   el.querySelector("strong").textContent=title;el.querySelector("span").textContent=body;
+   if(navigator.vibrate)navigator.vibrate([160,70,160]);
+   if(el._srTimer)clearTimeout(el._srTimer);
+   el._srTimer=setTimeout(()=>el.remove(),10000);
+  }catch(e){console.warn("Foreground CRM notification display failed",e)}
+ }
+
  const platform=()=>window.Capacitor?.getPlatform?.()==="ios"?"ios":"android";
  async function session(){const c=window.srAuthClient; if(!c)return null;const {data}=await c.auth.getSession();return data?.session||null}
  async function call(action,token,extra={}){
@@ -18,7 +38,7 @@
    try{await call("register",token);console.info("CRM push token registered (token not logged)")}catch(e){console.error("Push token registration error",e)}
   });
   await native.addListener("registrationError",e=>console.error("Push registration error",e));
-  await native.addListener("pushNotificationReceived",n=>window.dispatchEvent(new CustomEvent("sr-push-received",{detail:n})));
+  await native.addListener("pushNotificationReceived",n=>{showForegroundAlert(n);window.dispatchEvent(new CustomEvent("sr-push-received",{detail:n}));});
   await native.addListener("pushNotificationActionPerformed",a=>window.dispatchEvent(new CustomEvent("sr-push-action",{detail:a})));
   listenersInstalled=true;
  }
