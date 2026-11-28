@@ -145,3 +145,12 @@ test('security-definer privilege hardening migration restricts public RPC and pr
   assert.match(sql, /grant execute on function public[.]is_admin[(][)] to authenticated/);
   assert.match(sql, /grant execute on function public[.]is_admin[(][)] to service_role/);
 });
+
+
+test('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {
+  assert.match(auth, /persistSession:true/);
+  assert.match(auth, /autoRefreshToken:true/);
+  assert.match(auth, /storage:window\.localStorage/);
+  assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
+  assert.match(auth, /client\.auth\.signOut\(\)/);
+});
