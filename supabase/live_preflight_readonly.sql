@@ -1,5 +1,5 @@
--- S.R. Developers CRM production preflight (READ-ONLY)
--- Run in Supabase SQL Editor. This report does not change business records or policies.
+-- S.R. Developers CRM production preflight (SESSION-LOCAL; no persistent writes)
+-- Run in Supabase SQL Editor. It creates/drops only its pg_temp report table and reads live catalog/business counts.
 drop table if exists pg_temp.srcrm_preflight_report;
 create temporary table srcrm_preflight_report (
   check_name text not null,
