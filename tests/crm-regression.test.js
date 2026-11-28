@@ -76,6 +76,8 @@ test('FCM dispatcher requires secret and bounded retry queue', () => {
   assert.match(delivery, /req\.headers\.get\("x-cron-secret"\)!==secret/);
   assert.match(delivery, /\.lt\("attempts",8\)/);
   assert.match(delivery, /FCM OAuth failed/);
+  assert.match(delivery, /fcmStatus==="UNREGISTERED"/);
+  assert.doesNotMatch(delivery, /res\.status===404\|\|res\.status===400/);
 });
 
 test('Android workflow validates code, Firebase config and artifact', () => {
