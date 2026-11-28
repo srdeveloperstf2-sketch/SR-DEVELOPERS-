@@ -21,6 +21,7 @@ declare
   trigger_exists boolean := false;
   fn_exists boolean;
   public_tables_without_rls integer := 0;
+  ensure_rls_trigger_exists boolean := false;
   unsafe_table_privilege_count integer := 0;
   unsafe_default_table_privilege_count integer := 0;
   anon_definer_exec_count integer := 0;
@@ -46,6 +47,21 @@ begin
   insert into srcrm_preflight_report values ('Public table RLS coverage',
     case when public_tables_without_rls=0 then 'PASS' else 'FAIL' end,
     'Tables without RLS: '||public_tables_without_rls::text);
+
+  select exists (
+    select 1 from pg_event_trigger e
+    join pg_proc p on p.oid=e.evtfoid
+    join pg_namespace n on n.oid=p.pronamespace
+    where e.evtname='ensure_rls'
+      and e.evtevent='ddl_command_end'
+      and e.evtenabled='O'
+      and n.nspname='public'
+      and p.proname='rls_auto_enable'
+  ) into ensure_rls_trigger_exists;
+  insert into srcrm_preflight_report values ('Automatic RLS DDL trigger',
+    case when ensure_rls_trigger_exists then 'PASS' else 'FAIL' end,
+    case when ensure_rls_trigger_exists then 'ensure_rls event trigger enabled for public.rls_auto_enable'
+         else 'Automatic RLS event trigger missing or disabled; new public tables may be created without RLS' end);
 
   select count(*) into unsafe_table_privilege_count
     from information_schema.role_table_grants
