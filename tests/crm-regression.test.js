@@ -162,7 +162,7 @@ test('employee login accepts common stored phone formats', () => {
 test('push token is persisted for server-side logout revocation', () => {
   const push = read('push-client.js');
   assert.ok(push.includes('sr.crm.push.token'));
-  assert.ok(push.includes('call("revoke",t)'));
+  assert.ok(push.includes('call("revoke",t,{},accessTokenOverride)'));
   assert.ok(push.includes('native.unregister()'));
 });
 
