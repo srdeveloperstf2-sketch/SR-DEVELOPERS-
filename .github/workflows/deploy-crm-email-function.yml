@@ -2,11 +2,6 @@ name: Deploy CRM Email Function
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'supabase/functions/send-crm-report/**'
-      - '.github/workflows/deploy-crm-email-function.yml'
 
 permissions:
   contents: read
@@ -16,17 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Supabase CLI
+        uses: actions/checkout@v5
+      - name: Set up pinned Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
-      - name: Deploy send-crm-report Edge Function
+          version: 2.63.0
+      - name: Deploy send-crm-report Edge Function with retry
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
-            echo "::error::Add SUPABASE_ACCESS_TOKEN in GitHub repository Actions secrets first."
+          set -euo pipefail
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "::error::Add SUPABASE_ACCESS_TOKEN GitHub Actions secret."
             exit 1
           fi
-          supabase functions deploy send-crm-report --project-ref amzqgvyslzvhcilawunc --yes
+          supabase login --token "$SUPABASE_ACCESS_TOKEN"
+          for attempt in 1 2 3; do
+            if supabase functions deploy send-crm-report --project-ref amzqgvyslzvhcilawunc --yes; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then echo "Transient failure; retrying in 15s"; sleep 15; fi
+          done
+          echo "::error::Email Edge Function deployment failed after retries"
+          exit 1
