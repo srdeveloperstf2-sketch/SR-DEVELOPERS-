@@ -103,6 +103,15 @@ test('Supabase live preflight report is read-only and checks critical backend ga
   assert.match(preflight, /Security helper public/);
 });
 
+test('live preflight verifies the automatic RLS DDL event trigger', () => {
+  assert.match(livePreflight, /Automatic RLS DDL trigger/);
+  assert.match(livePreflight, /pg_event_trigger/);
+  assert.match(livePreflight, /evtname='ensure_rls'/);
+  assert.match(livePreflight, /evtevent='ddl_command_end'/);
+  assert.match(livePreflight, /evtenabled='O'/);
+  assert.match(livePreflight, /p\.proname='rls_auto_enable'/);
+});
+
 test('Notification badge refreshes from database instead of stale incrementing', () => {
   const notifications = read('notifications.js');
   assert.match(notifications, /Re-query authoritative unread rows/);
