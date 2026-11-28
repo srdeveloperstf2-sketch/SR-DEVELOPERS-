@@ -93,9 +93,13 @@ test('Android workflow validates code, Firebase config and artifact', () => {
   assert.match(workflow, /actions\/upload-artifact@v5/);
 });
 
-test('Supabase live preflight report is read-only and checks critical backend gates', () => {
+test('Supabase preflight is session-local and checks critical backend gates', () => {
   const preflight = read('supabase/live_preflight_readonly.sql');
-  assert.match(preflight, /READ-ONLY/);
+  assert.match(preflight, /SESSION-LOCAL/);
+  assert.match(preflight, /pg_temp\.srcrm_preflight_report/);
+  assert.match(preflight, /create temporary table srcrm_preflight_report/);
+  assert.doesNotMatch(preflight, /\b(?:alter|create|drop)\s+(?:table|index|policy|function|trigger)\s+public\./i);
+  assert.doesNotMatch(preflight, /\b(?:delete|update|insert)\s+(?:from|into)\s+public\./i);
   assert.match(preflight, /push_device_tokens/);
   assert.match(preflight, /crm_push_jobs/);
   assert.match(preflight, /Duplicate active plot\/unit bookings/);
