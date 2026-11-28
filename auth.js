@@ -27,7 +27,7 @@
   if (!cfg.url || !cfg.publishableKey || !window.supabase) {
     setState('Supabase configuration missing. Admin से संपर्क करें।',true); return;
   }
-  const client=window.supabase.createClient(cfg.url,cfg.publishableKey);
+  const client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:'sr-developers-crm-auth'}});
   window.srAuthClient=client;
 
   // Forgot-password flow: send a Supabase recovery link to the entered email.
