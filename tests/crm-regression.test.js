@@ -11,6 +11,7 @@ const delivery = read('supabase/functions/deliver-crm-push/index.ts');
 const roles = read('supabase/role_access_migration.sql');
 const hardening = read('supabase/final_hardening_migration.sql');
 const workflow = read('.github/workflows/android-apk.yml');
+const fcmDeployWorkflow = read('.github/workflows/supabase-fcm-deploy.yml');
 const app = read('app.js');
 const livePreflight = read('supabase/live_preflight_readonly.sql');
 const bookingGuard = read('supabase/booking_duplicate_guard_migration.sql');
@@ -91,6 +92,13 @@ test('Android workflow validates code, Firebase config and artifact', () => {
   assert.match(workflow, /in\.srdevelopers\.crm/);
   assert.match(workflow, /assembleDebug/);
   assert.match(workflow, /actions\/upload-artifact@v5/);
+});
+
+test('Android regression CI includes FCM deployment workflow-only changes', () => {
+  const prPaths = workflow.match(/pull_request:[\\s\\S]*?paths:\\s*([\\s\\S]*?)\\n  push:/);
+  assert.ok(prPaths, 'Android workflow must define a pull_request path filter');
+  assert.match(prPaths[1], /supabase-fcm-deploy\\.yml/);
+  assert.match(fcmDeployWorkflow, /workflow_dispatch:/);
 });
 
 test('Supabase preflight is session-local and checks critical backend gates', () => {
