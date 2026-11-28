@@ -235,6 +235,17 @@ test('live preflight audits all-table RLS, privileged grants and function exposu
   assert.match(livePreflight, /crm_active_plot_booking_unique/);
 });
 
+test('preflight table ACL audit includes PUBLIC and PostgreSQL 17 MAINTAIN', () => {
+  assert.ok(livePreflight.includes("from pg_class c"));
+  assert.ok(livePreflight.includes("aclexplode(coalesce(c.relacl,acldefault('r',c.relowner)))"));
+  assert.ok(livePreflight.includes("acl.grantee=0 or r.rolname in ('anon','authenticated')"));
+  assert.ok(!livePreflight.includes("information_schema.role_table_grants"));
+  const grantSql = publicTableHardening.toLowerCase();
+  assert.ok(grantSql.includes("on all tables in schema public from public, anon, authenticated"));
+  assert.ok(grantSql.includes("alter default privileges for role postgres in schema public revoke truncate, maintain, trigger, references on tables from public, anon, authenticated"));
+  assert.ok(grantSql.includes("alter default privileges for role supabase_admin in schema public revoke truncate, maintain, trigger, references on tables from public, anon, authenticated"));
+});
+
 test('team leaders and managers insert/update leads within recursive reporting scope', () => {
   assert.ok(hardening.includes('create policy leads_insert_self on public.leads for insert to authenticated'));
   assert.ok(hardening.includes('with check (created_by=auth.uid() and (assigned_to=auth.uid() or public.is_admin() or public.is_in_my_team(assigned_to)))'));

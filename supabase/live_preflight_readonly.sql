@@ -63,10 +63,17 @@ begin
     case when ensure_rls_trigger_exists then 'ensure_rls event trigger enabled for public.rls_auto_enable'
          else 'Automatic RLS event trigger missing or disabled; new public tables may be created without RLS' end);
 
+  -- pg_class ACLs include PostgreSQL 17 MAINTAIN and PUBLIC grants; catalog expansion
+  -- avoids relying on information-schema views for newer privilege types.
   select count(*) into unsafe_table_privilege_count
-    from information_schema.role_table_grants
-    where table_schema='public' and grantee in ('anon','authenticated')
-      and privilege_type in ('TRUNCATE','MAINTAIN','TRIGGER','REFERENCES');
+    from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    cross join lateral aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) acl
+    left join pg_roles r on r.oid=acl.grantee
+    where n.nspname='public'
+      and c.relkind in ('r','p','v','m','f')
+      and (acl.grantee=0 or r.rolname in ('anon','authenticated'))
+      and acl.privilege_type in ('TRUNCATE','MAINTAIN','TRIGGER','REFERENCES');
   insert into srcrm_preflight_report values ('API table privilege audit',
     case when unsafe_table_privilege_count=0 then 'PASS' else 'FAIL' end,
     'RLS-bypassing table grants found: '||unsafe_table_privilege_count::text);
@@ -75,9 +82,9 @@ begin
     from pg_default_acl d
     join pg_namespace n on n.oid=d.defaclnamespace
     cross join lateral aclexplode(d.defaclacl) acl
-    join pg_roles r on r.oid=acl.grantee
+    left join pg_roles r on r.oid=acl.grantee
     where n.nspname='public' and d.defaclobjtype='r'
-      and r.rolname in ('anon','authenticated')
+      and (acl.grantee=0 or r.rolname in ('anon','authenticated'))
       and acl.privilege_type in ('TRUNCATE','MAINTAIN','TRIGGER','REFERENCES');
   insert into srcrm_preflight_report values ('API default table privilege audit',
     case when unsafe_default_table_privilege_count=0 then 'PASS' else 'FAIL' end,
