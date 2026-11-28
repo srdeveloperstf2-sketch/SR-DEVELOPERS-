@@ -43,8 +43,15 @@ Deno.serve(async req=>{
    const res=await fetch("https://fcm.googleapis.com/v1/projects/"+sa.project_id+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+bearer,"Content-Type":"application/json"},body:JSON.stringify({message:{token:d.token,notification:{title:job.title,body:job.body},data:Object.fromEntries(Object.entries(job.data||{}).map(([k,v])=>[k,String(v)])),android:{priority:"HIGH",notification:{channel_id:"crm-push"}}}})});
    if(res.ok){jobSent=true;continue}
    const txt=await res.text().catch(()=> "");
-   lastError="FCM "+res.status+" "+txt.slice(0,300);
-   if(res.status===404||res.status===400){await db.from("push_device_tokens").update({revoked_at:new Date().toISOString()}).eq("id",d.id);invalid++}
+   let fcmError:any;try{fcmError=JSON.parse(txt)?.error}catch{}
+   const fcmStatus=typeof fcmError?.status==="string"?fcmError.status:"";
+   lastError="FCM "+res.status+" "+(fcmStatus||txt).slice(0,300);
+   // Revoke only tokens explicitly reported unregistered by FCM. A generic 400
+   // can indicate a payload error and must not destroy a valid device registration.
+   if(fcmStatus==="UNREGISTERED"){
+    await db.from("push_device_tokens").update({revoked_at:new Date().toISOString()}).eq("id",d.id);
+    invalid++;
+   }
    if(res.status===401||res.status===403){permanent=true;break}
   }
   if(jobSent){await db.from("crm_push_jobs").update({status:"sent",sent_at:new Date().toISOString(),last_error:null}).eq("id",job.id);sent++}
