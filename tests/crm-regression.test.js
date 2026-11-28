@@ -17,6 +17,7 @@ const livePreflight = read('supabase/live_preflight_readonly.sql');
 const bookingGuard = read('supabase/booking_duplicate_guard_migration.sql');
 const publicTableHardening = read('supabase/public_table_privilege_hardening.sql');
 const webhook = read('supabase/functions/timelinesai-webhook/index.ts');
+const bulkStaffReset = read('supabase/functions/admin-reset-all-staff-logins/index.ts');
 
 test('auth session verifies active staff profile', () => {
   assert.match(auth, /from\('profiles'\)\.select\('full_name,role,is_active,employee_code'\)/);
@@ -308,4 +309,11 @@ test('inactive CRM profiles may revoke own push tokens but cannot register', () 
   assert.match(registerPush, /if\(profileError\|\|!profile\)return reply\(\{error:"CRM staff profile required"\},403\)/);
   assert.match(registerPush, /if\(action==="register"&&!profile\.is_active\)return reply\(\{error:"Active CRM staff account required"\},403\)/);
   assert.match(registerPush, /eq\("user_id",user\.id\)\.eq\("token",token\)/);
+});
+
+
+test('bulk staff credential reset endpoint is disabled and contains no mutation path', () => {
+  assert.match(bulkStaffReset, /Bulk staff reset is permanently disabled/);
+  assert.match(bulkStaffReset, /}, 410\);/);
+  assert.doesNotMatch(bulkStaffReset, /updateUserById|set_employee_code_sequence|employee_code|temporaryPassword|RESET_ALL_NON_ADMIN_STAFF|SUPABASE_SERVICE_ROLE_KEY/);
 });
