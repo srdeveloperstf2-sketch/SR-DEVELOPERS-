@@ -194,9 +194,9 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
 
 
 test('public API roles cannot truncate or maintain public tables', () => {
-  assert.match(publicTableHardening, /revoke truncate, maintain, trigger, references on all tables in schema public from anon, authenticated/i);
-  assert.match(publicTableHardening, /alter default privileges for role postgres in schema public revoke truncate, maintain, trigger, references on tables from anon, authenticated/i);
-  assert.match(publicTableHardening, /alter default privileges for role supabase_admin in schema public revoke truncate, maintain, trigger, references on tables from anon, authenticated/i);
+  assert.match(publicTableHardening, /revoke truncate, maintain, trigger, references on all tables in schema public from public, anon, authenticated/i);
+  assert.match(publicTableHardening, /alter default privileges for role postgres in schema public revoke truncate, maintain, trigger, references on tables from public, anon, authenticated/i);
+  assert.match(publicTableHardening, /alter default privileges for role supabase_admin in schema public revoke truncate, maintain, trigger, references on tables from public, anon, authenticated/i);
 });
 
 
