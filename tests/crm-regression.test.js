@@ -213,6 +213,9 @@ test('booking conflict key normalizes project and unit case/whitespace', () => {
 test('live preflight audits all-table RLS, privileged grants and function exposure', () => {
   assert.match(livePreflight, /Public table RLS coverage/);
   assert.match(livePreflight, /API table privilege audit/);
+  assert.match(livePreflight, /API default table privilege audit/);
+  assert.match(livePreflight, /pg_default_acl/);
+  assert.match(livePreflight, /aclexplode/);
   assert.match(livePreflight, /SECURITY DEFINER anon execution/);
   assert.match(livePreflight, /Notification RPC execution/);
   assert.match(livePreflight, /Migration inventory/);
