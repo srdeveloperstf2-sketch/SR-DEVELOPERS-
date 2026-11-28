@@ -208,3 +208,12 @@ test('booking conflict key normalizes project and unit case/whitespace', () => {
   assert.ok(app.includes('normalizeBookingKey(x.project)===normalizeBookingKey(project)'));
   assert.ok(app.includes('normalizeBookingKey(x.unit)===normalizeBookingKey(unit)'));
 });
+
+test('live preflight audits all-table RLS, privileged grants and function exposure', () => {
+  assert.match(livePreflight, /Public table RLS coverage/);
+  assert.match(livePreflight, /API table privilege audit/);
+  assert.match(livePreflight, /SECURITY DEFINER anon execution/);
+  assert.match(livePreflight, /Notification RPC execution/);
+  assert.match(livePreflight, /Migration inventory/);
+  assert.match(livePreflight, /crm_active_plot_booking_unique/);
+});
