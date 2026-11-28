@@ -11,6 +11,7 @@ const delivery = read('supabase/functions/deliver-crm-push/index.ts');
 const roles = read('supabase/role_access_migration.sql');
 const hardening = read('supabase/final_hardening_migration.sql');
 const workflow = read('.github/workflows/android-apk.yml');
+const fcmDeployWorkflow = read('.github/workflows/supabase-fcm-deploy.yml');
 
 test('auth session verifies active staff profile', () => {
   assert.match(auth, /from\('profiles'\)\.select\('full_name,role,is_active,employee_code'\)/);
@@ -172,4 +173,15 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storage:window\.localStorage/);
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
+});
+
+
+test('FCM deployment workflow pins Supabase CLI and remains manually triggered', () => {
+  assert.match(fcmDeployWorkflow, /workflow_dispatch:/);
+  assert.match(fcmDeployWorkflow, /supabase\/setup-cli@v1/);
+  assert.match(fcmDeployWorkflow, /version:\s*2\.63\.0/);
+  assert.doesNotMatch(fcmDeployWorkflow, /supabase@latest/);
+  assert.match(fcmDeployWorkflow, /supabase functions deploy register-push-device/);
+  assert.match(fcmDeployWorkflow, /supabase functions deploy deliver-crm-push/);
+  assert.doesNotMatch(fcmDeployWorkflow, /^\s{2}(?:push|pull_request|schedule):/m);
 });
