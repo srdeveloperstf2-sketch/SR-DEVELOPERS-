@@ -11,6 +11,7 @@ const delivery = read('supabase/functions/deliver-crm-push/index.ts');
 const roles = read('supabase/role_access_migration.sql');
 const hardening = read('supabase/final_hardening_migration.sql');
 const workflow = read('.github/workflows/android-apk.yml');
+const publicTableHardening = read('supabase/public_table_privilege_hardening.sql');
 
 test('auth session verifies active staff profile', () => {
   assert.match(auth, /from\('profiles'\)\.select\('full_name,role,is_active,employee_code'\)/);
@@ -172,4 +173,11 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storage:window\.localStorage/);
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
+});
+
+
+test('public API roles cannot truncate or maintain public tables', () => {
+  assert.match(publicTableHardening, /revoke truncate, maintain, trigger, references on all tables in schema public from anon, authenticated/i);
+  assert.match(publicTableHardening, /alter default privileges for role postgres in schema public revoke truncate, maintain, trigger, references on tables from anon, authenticated/i);
+  assert.match(publicTableHardening, /alter default privileges for role supabase_admin in schema public revoke truncate, maintain, trigger, references on tables from anon, authenticated/i);
 });
