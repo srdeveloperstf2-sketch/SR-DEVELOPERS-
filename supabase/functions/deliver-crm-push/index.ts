@@ -26,7 +26,7 @@ Deno.serve(async req=>{
  if(!sa.project_id||!sa.client_email||!sa.private_key)return reply({error:"Service-account fields missing"},503);
  const db=createClient(url,sr);
  // Requeue stale claims after worker crash/timeout; cron should be configured to avoid overlapping dispatch runs.
- await db.from("crm_push_jobs").update({status:"failed",last_error:"Recovered stale processing job",next_attempt_at:new Date().toISOString()}).eq("status","processing").lt("claimed_at",new Date(Date.now()-15*60*1000).toISOString());
+ await db.from("crm_push_jobs").update({status:"failed",last_error:"Recovered stale processing job",next_attempt_at:new Date().toISOString()}).eq("status","processing").or("claimed_at.is.null,claimed_at.lt."+new Date(Date.now()-15*60*1000).toISOString());
  const {data:jobs,error}=await db.from("crm_push_jobs").select("*").in("status",["pending","failed"]).lte("next_attempt_at",new Date().toISOString()).lt("attempts",8).order("created_at").limit(50);
  if(error)return reply({error:"Queue read failed"},500);
  if(!jobs?.length)return reply({processed:0});
