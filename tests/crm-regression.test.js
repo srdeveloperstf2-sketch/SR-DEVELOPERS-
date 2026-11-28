@@ -99,6 +99,7 @@ test('Android regression CI includes FCM deployment workflow-only changes', () =
   assert.ok(prTriggerSection.includes('pull_request:'), 'Android workflow must define a pull_request path filter');
   assert.ok(prTriggerSection.includes('.github/workflows/supabase-fcm-deploy.yml'), 'FCM deploy workflow must be in the PR path filter');
   assert.match(fcmDeployWorkflow, /workflow_dispatch:/);
+  assert.doesNotMatch(fcmDeployWorkflow, /^\\s{2}(?:push|pull_request|schedule):/m, 'FCM deploy workflow must remain manual-only');
 });
 
 test('Supabase preflight is session-local and checks critical backend gates', () => {
