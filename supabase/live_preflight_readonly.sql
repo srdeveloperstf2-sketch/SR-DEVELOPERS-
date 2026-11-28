@@ -22,6 +22,7 @@ declare
   fn_exists boolean;
   public_tables_without_rls integer := 0;
   unsafe_table_privilege_count integer := 0;
+  unsafe_default_table_privilege_count integer := 0;
   anon_definer_exec_count integer := 0;
   auth_notification_exec_count integer := 0;
   migration_count integer := -1;
@@ -53,6 +54,18 @@ begin
   insert into srcrm_preflight_report values ('API table privilege audit',
     case when unsafe_table_privilege_count=0 then 'PASS' else 'FAIL' end,
     'RLS-bypassing table grants found: '||unsafe_table_privilege_count::text);
+
+  select count(*) into unsafe_default_table_privilege_count
+    from pg_default_acl d
+    join pg_namespace n on n.oid=d.defaclnamespace
+    cross join lateral aclexplode(d.defaclacl) acl
+    join pg_roles r on r.oid=acl.grantee
+    where n.nspname='public' and d.defaclobjtype='r'
+      and r.rolname in ('anon','authenticated')
+      and acl.privilege_type in ('TRUNCATE','MAINTAIN','TRIGGER','REFERENCES');
+  insert into srcrm_preflight_report values ('API default table privilege audit',
+    case when unsafe_default_table_privilege_count=0 then 'PASS' else 'FAIL' end,
+    'Future table grants with RLS-bypassing privileges found: '||unsafe_default_table_privilege_count::text);
 
   select count(*) into anon_definer_exec_count
     from pg_proc p join pg_namespace n on n.oid=p.pronamespace
