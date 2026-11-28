@@ -195,3 +195,14 @@ test('active booking uniqueness is enforced by the database and preflight', () =
   assert.match(livePreflight, /crm_records_active_booking_project_unit_uq/);
   assert.match(livePreflight, /Active booking uniqueness index/);
 });
+
+test('booking conflict key normalizes project and unit case/whitespace', () => {
+  const source = app.match(/function normalizeBookingKey\\(value\\)\\{return String\\(value\\?\\?''\\)\\.trim\\(\\)\\.toLowerCase\\(\\)\\}/)?.[0];
+  assert.ok(source, 'booking key normalizer must exist');
+  const normalizeBookingKey = vm.runInNewContext(`${source};normalizeBookingKey`);
+  assert.equal(normalizeBookingKey('  Hilalpur Township  '), 'hilalpur township');
+  assert.equal(normalizeBookingKey('  A-01  '), 'a-01');
+  assert.equal(normalizeBookingKey(null), '');
+  assert.match(app, /normalizeBookingKey\\(x\\.project\\)===normalizeBookingKey\\(project\\)/);
+  assert.match(app, /normalizeBookingKey\\(x\\.unit\\)===normalizeBookingKey\\(unit\\)/);
+});
