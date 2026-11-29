@@ -18,6 +18,7 @@ const bookingGuard = read('supabase/booking_duplicate_guard_migration.sql');
 const publicTableHardening = read('supabase/public_table_privilege_hardening.sql');
 const webhook = read('supabase/functions/timelinesai-webhook/index.ts');
 const bulkStaffReset = read('supabase/functions/admin-reset-all-staff-logins/index.ts');
+const singleStaffReset = read('supabase/functions/admin-reset-staff-password/index.ts');
 
 test('auth session verifies active staff profile', () => {
   assert.match(auth, /from\('profiles'\)\.select\('full_name,role,is_active,employee_code'\)/);
@@ -317,4 +318,15 @@ test('bulk staff credential reset endpoint is disabled and contains no mutation 
   assert.match(bulkStaffReset, /Bulk staff reset is permanently disabled/);
   assert.match(bulkStaffReset, /}, 410\);/);
   assert.doesNotMatch(bulkStaffReset, /updateUserById|set_employee_code_sequence|employee_code|temporaryPassword|RESET_ALL_NON_ADMIN_STAFF|SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test('single-staff password reset blocks admin and inactive targets before mutation', () => {
+  assert.match(singleStaffReset, /select\("id,full_name,employee_code,phone,is_active,role"\)/);
+  assert.match(singleStaffReset, /adminProfile\?\.role !== "admin" \|\| adminProfile\?\.is_active !== true/);
+  assert.match(singleStaffReset, /target\.role === "admin"/);
+  assert.match(singleStaffReset, /target\.is_active !== true/);
+  const adminGuard = singleStaffReset.indexOf('target.role === "admin"');
+  const inactiveGuard = singleStaffReset.indexOf('target.is_active !== true');
+  const mutation = singleStaffReset.indexOf('admin.auth.admin.updateUserById');
+  assert.ok(adminGuard >= 0 && inactiveGuard >= 0 && mutation > adminGuard && mutation > inactiveGuard);
 });
