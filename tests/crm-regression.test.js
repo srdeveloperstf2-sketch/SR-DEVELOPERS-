@@ -181,7 +181,7 @@ test('booking form validates lead and positive amount and normalizes unit duplic
   const end = app.indexOf("$('checkIn').onclick", start);
   const handler = app.slice(start, end);
   assert.match(handler, /if\(!lead\)/);
-  assert.match(handler, /Number\.isFinite\(amount\),amount<=0/);
+  assert.match(handler, /!Number\.isFinite\(amount\)\|\|amount<=0/);
   assert.match(handler, /String\(x\.project\|\|''\)\.trim\(\)\.toLowerCase\(\)/);
   assert.match(handler, /String\(x\.unit\|\|''\)\.trim\(\)\.toLowerCase\(\)/);
   assert.match(handler, /!\['cancelled','rejected','lost'\]\.includes/);
