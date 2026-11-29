@@ -176,6 +176,19 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
 });
 
 
+const prSourceWorkflow = read('.github/workflows/pr-source-regression.yml');
+
+test('branch-scoped regression workflow verifies source without deployment permissions', () => {
+  assert.match(prSourceWorkflow, /push:\\s*branches:\\s*\\n\\s+- fix\\/pin-fcm-deploy-cli-20261128/);
+  assert.match(prSourceWorkflow, /pull_request:\\s*\\n\\s+branches:\\s*\\[main\\]/);
+  assert.match(prSourceWorkflow, /workflow_dispatch:/);
+  assert.match(prSourceWorkflow, /permissions:\\s*\\n\\s+contents:\\s*read/);
+  assert.match(prSourceWorkflow, /node --test tests\\/\\*\\.test\\.js/);
+  assert.doesNotMatch(prSourceWorkflow, /supabase functions deploy/);
+  assert.doesNotMatch(prSourceWorkflow, /secrets\\./);
+  assert.doesNotMatch(prSourceWorkflow, /pull_request_target:/);
+});
+
 test('FCM deployment workflow pins Supabase CLI and remains manually triggered', () => {
   assert.match(fcmDeployWorkflow, /workflow_dispatch:/);
   assert.match(fcmDeployWorkflow, /supabase\/setup-cli@v1/);
