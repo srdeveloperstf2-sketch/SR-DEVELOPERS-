@@ -12,6 +12,7 @@ const roles = read('supabase/role_access_migration.sql');
 const hardening = read('supabase/final_hardening_migration.sql');
 const workflow = read('.github/workflows/android-apk.yml');
 const fcmDeployWorkflow = read('.github/workflows/supabase-fcm-deploy.yml');
+const singleStaffReset = read('supabase/functions/admin-reset-staff-password/index.ts');
 
 test('auth session verifies active staff profile', () => {
   assert.match(auth, /from\('profiles'\)\.select\('full_name,role,is_active,employee_code'\)/);
@@ -197,4 +198,15 @@ test('FCM deployment workflow pins Supabase CLI and remains manually triggered',
   assert.match(fcmDeployWorkflow, /supabase functions deploy register-push-device/);
   assert.match(fcmDeployWorkflow, /supabase functions deploy deliver-crm-push/);
   assert.doesNotMatch(fcmDeployWorkflow, /^\s{2}(?:push|pull_request|schedule):/m);
+});
+
+test('single-staff password reset blocks admin and inactive targets before mutation', () => {
+  assert.match(singleStaffReset, /select\("id,full_name,employee_code,phone,is_active,role"\)/);
+  assert.match(singleStaffReset, /adminProfile\?\.role !== "admin" \|\| adminProfile\?\.is_active !== true/);
+  assert.match(singleStaffReset, /target\.role === "admin"/);
+  assert.match(singleStaffReset, /target\.is_active !== true/);
+  const adminGuard = singleStaffReset.indexOf('target.role === "admin"');
+  const inactiveGuard = singleStaffReset.indexOf('target.is_active !== true');
+  const mutation = singleStaffReset.indexOf('admin.auth.admin.updateUserById');
+  assert.ok(adminGuard >= 0 && inactiveGuard >= 0 && mutation > adminGuard && mutation > inactiveGuard);
 });
