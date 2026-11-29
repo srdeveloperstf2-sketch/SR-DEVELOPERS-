@@ -208,5 +208,5 @@ test('FK index remediation contains exactly 24 idempotent additive indexes from 
     assert.match(sql, new RegExp('create index if not exists idx_fk_'+table+'_'+column+' on public\\.'+table+'\\('+column+'\\);', 'i'));
   }
   assert.equal((sql.match(/^create index if not exists idx_fk_/gmi)||[]).length, 24);
-  assert.doesNotMatch(sql, /\\b(drop|delete|truncate|alter table)\\b/i);
+  assert.doesNotMatch(sql, /drop\s+index|delete\s+from|truncate|alter\s+table/i);
 });
