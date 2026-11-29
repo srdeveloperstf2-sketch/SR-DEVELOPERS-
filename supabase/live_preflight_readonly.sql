@@ -20,6 +20,15 @@ declare
   failed_push_jobs integer := -1;
   trigger_exists boolean := false;
   fn_exists boolean;
+  definer_anon_exec_count integer := -1;
+  trigger_definer_count integer := -1;
+  trigger_authenticated_exec_count integer := -1;
+  helper_authenticated_exec_count integer := -1;
+  function_default_acl_owners integer := -1;
+  function_default_acl_exposed integer := -1;
+  unindexed_fk_count integer := -1;
+  trigger_function_names text[] := array['rls_auto_enable','sr_notify_admins','sr_notify_attendance_change','sr_notify_leave_change','sr_notify_new_crm_activity','sr_notify_new_lead_record','sr_notify_new_signup_request','sr_notify_new_staff_profile'];
+  helper_function_names text[] := array['can_access_lead','can_access_profile','current_partner_id','current_role','is_admin','is_in_my_team','is_manager','is_partner'];
 begin
   foreach tbl in array array['profiles','crm_records','admin_notifications','push_device_tokens','crm_push_jobs'] loop
     if to_regclass('public.'||tbl) is null then
@@ -90,6 +99,61 @@ begin
     insert into srcrm_preflight_report values ('Security helper public.'||tbl,case when fn_exists then 'PASS' else 'FAIL' end,
       case when fn_exists then 'Function exists' else 'Function missing' end);
   end loop;
+
+  -- SECURITY DEFINER API exposure: PUBLIC EXECUTE is inherited by anon.
+  select count(*) into definer_anon_exec_count
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.prosecdef and has_function_privilege('anon',p.oid,'execute');
+  insert into srcrm_preflight_report values ('SECURITY DEFINER functions executable by anon',
+    case when definer_anon_exec_count=0 then 'PASS' else 'FAIL' end,
+    'SECURITY DEFINER functions with effective anon EXECUTE: '||definer_anon_exec_count::text);
+
+  select count(*) into trigger_definer_count
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.prosecdef and p.proname=any(trigger_function_names);
+  select count(*) into trigger_authenticated_exec_count
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.prosecdef and p.proname=any(trigger_function_names)
+    and has_function_privilege('authenticated',p.oid,'execute');
+  insert into srcrm_preflight_report values ('Trigger-only SECURITY DEFINER functions executable by authenticated',
+    case when trigger_definer_count=8 and trigger_authenticated_exec_count=0 then 'PASS' else 'FAIL' end,
+    'Expected trigger-only functions: 8; found: '||trigger_definer_count::text||'; authenticated EXECUTE: '||trigger_authenticated_exec_count::text);
+
+  select count(*) into helper_authenticated_exec_count
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.prosecdef and p.proname=any(helper_function_names)
+    and has_function_privilege('authenticated',p.oid,'execute');
+  insert into srcrm_preflight_report values ('RLS helper SECURITY DEFINER grants to authenticated',
+    case when helper_authenticated_exec_count=8 then 'PASS' else 'FAIL' end,
+    'Expected 8 scoped helpers executable by authenticated; found: '||helper_authenticated_exec_count::text);
+
+  select count(*) into function_default_acl_owners
+  from pg_default_acl d join pg_namespace n on n.oid=d.defaclnamespace
+    join pg_roles r on r.oid=d.defaclrole
+  where n.nspname='public' and d.defaclobjtype='f' and r.rolname in ('postgres','supabase_admin');
+  select count(*) into function_default_acl_exposed
+  from pg_default_acl d join pg_namespace n on n.oid=d.defaclnamespace
+    join pg_roles r on r.oid=d.defaclrole
+    cross join lateral aclexplode(d.defaclacl) a
+  where n.nspname='public' and d.defaclobjtype='f' and r.rolname in ('postgres','supabase_admin')
+    and (a.grantee=0 or a.grantee in (select oid from pg_roles where rolname in ('anon','authenticated')));
+  insert into srcrm_preflight_report values ('Default SECURITY DEFINER function ACL',
+    case when function_default_acl_owners=2 and function_default_acl_exposed=0 then 'PASS' else 'FAIL' end,
+    'Expected hardened defaults for 2 owners; rows: '||function_default_acl_owners::text||'; PUBLIC/anon/authenticated grants: '||function_default_acl_exposed::text);
+
+  select count(*) into unindexed_fk_count
+  from pg_constraint c
+  where c.contype='f' and c.connamespace=(select oid from pg_namespace where nspname='public')
+    and not exists (
+      select 1 from pg_index i
+      where i.indrelid=c.conrelid and i.indisvalid and i.indisready
+        and i.indnkeyatts >= cardinality(c.conkey)
+        and (select array_agg(i.indkey[g.ord-1]::smallint order by g.ord)
+             from generate_series(1,cardinality(c.conkey)) as g(ord))=c.conkey
+    );
+  insert into srcrm_preflight_report values ('Missing foreign-key indexes',
+    case when unindexed_fk_count=0 then 'PASS' else 'WARN' end,
+    'Unindexed public foreign keys: '||unindexed_fk_count::text);
 end
 $preflight$;
 
