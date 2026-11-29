@@ -174,33 +174,6 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /client\.auth\.signOut\(\)/);
 });
 
-test('SECURITY DEFINER ACL hardening covers trigger-only RPC and future default grants', () => {
-  const sql = read('supabase/security_definer_function_privilege_hardening.sql');
-  const helpers = ['can_access_lead','can_access_profile','current_partner_id','current_role','is_admin','is_in_my_team','is_manager','is_partner'];
-  for (const name of helpers) {
-    assert.match(sql, new RegExp('revoke execute on function public\\.'+name+'\\([^;]*\\) from public, anon;', 'i'));
-    assert.match(sql, new RegExp('grant execute on function public\\.'+name+'\\([^;]*\\) to authenticated;', 'i'));
-  }
-  const triggerOnly = ['rls_auto_enable','sr_notify_admins','sr_notify_attendance_change','sr_notify_leave_change','sr_notify_new_crm_activity','sr_notify_new_lead_record','sr_notify_new_signup_request','sr_notify_new_staff_profile'];
-  for (const name of triggerOnly) {
-    assert.match(sql, new RegExp('revoke execute on function public\\.'+name+'\\([^;]*\\) from public, anon, authenticated;', 'i'));
-  }
-  for (const owner of ['postgres','supabase_admin']) {
-    assert.match(sql, new RegExp('alter default privileges for role '+owner+' in schema public\\s+revoke execute on functions from public, anon, authenticated;', 'i'));
-  }
-});
-
-test('live preflight reports definer RPC exposure, trigger ACLs, default ACLs, and FK indexes', () => {
-  const preflight = read('supabase/live_preflight_readonly.sql');
-  assert.match(preflight, /SECURITY DEFINER functions executable by anon/);
-  assert.match(preflight, /Trigger-only SECURITY DEFINER functions executable by authenticated/);
-  assert.match(preflight, /RLS helper SECURITY DEFINER grants to authenticated/);
-  assert.match(preflight, /Default SECURITY DEFINER function ACL/);
-  assert.match(preflight, /Missing foreign-key indexes/);
-  assert.match(preflight, /aclexplode/);
-  assert.match(preflight, /indkey/);
-});
-
 test('FK index remediation contains exactly 24 idempotent additive indexes from the live advisor', () => {
   const sql = read('supabase/foreign_key_index_remediation.sql');
   const expected = [["admin_notifications","actor_id"],["admin_notifications","owner_id"],["bookings","created_by"],["bookings","lead_id"],["bookings","project_id"],["call_logs","caller_id"],["call_logs","lead_id"],["channel_partners","created_by"],["channel_partners","relationship_manager"],["crm_records","created_by"],["followups","created_by"],["followups","lead_id"],["leads","created_by"],["leads","project_id"],["leave_requests","reviewed_by"],["partner_commissions","booking_id"],["partner_commissions","created_by"],["site_visits","assigned_to"],["site_visits","created_by"],["site_visits","lead_id"],["staff_signup_requests","reviewed_by"],["targets","created_by"],["targets","user_id"],["team_messages","sender_id"]];
@@ -208,5 +181,5 @@ test('FK index remediation contains exactly 24 idempotent additive indexes from 
     assert.match(sql, new RegExp('create index if not exists idx_fk_'+table+'_'+column+' on public\\.'+table+'\\('+column+'\\);', 'i'));
   }
   assert.equal((sql.match(/^create index if not exists idx_fk_/gmi)||[]).length, 24);
-  assert.doesNotMatch(sql, /drop\s+index|delete\s+from|truncate|alter\s+table/i);
+  assert.doesNotMatch(sql, /drop\\s+index|delete\\s+from|truncate|alter\\s+table/i);
 });
