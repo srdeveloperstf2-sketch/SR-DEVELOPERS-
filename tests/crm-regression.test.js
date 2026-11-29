@@ -185,5 +185,5 @@ test('booking form validates lead and positive amount and normalizes unit duplic
   assert.match(handler, /String\(x\.project\|\|''\)\.trim\(\)\.toLowerCase\(\)/);
   assert.match(handler, /String\(x\.unit\|\|''\)\.trim\(\)\.toLowerCase\(\)/);
   assert.match(handler, /!\['cancelled','rejected','lost'\]\.includes/);
-  assert.match(handler, /db\.bookings\.push\(\{id:crypto\.randomUUID\(\),lead,project,unit,amount,date/);
+  assert.match(handler, /db\.bookings\.push\(\{id:crypto\.randomUUID\(\),lead,project,unit,amount:amount,date/);
 });
