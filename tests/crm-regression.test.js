@@ -92,7 +92,8 @@ test('Android workflow validates code, Firebase config and artifact', () => {
   assert.match(workflow, /GOOGLE_SERVICES_JSON_BASE64/);
   assert.match(workflow, /in\.srdevelopers\.crm/);
   assert.match(workflow, /assembleDebug/);
-  assert.match(workflow, /actions\/upload-artifact@v5/);
+  assert.match(workflow, /actions\/upload-artifact@v6/);
+  assert.doesNotMatch(workflow, /actions\/upload-artifact@v5/);
 });
 
 test('Android regression CI includes FCM deployment workflow-only changes', () => {
