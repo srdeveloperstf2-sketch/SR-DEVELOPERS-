@@ -197,6 +197,8 @@ test('security-definer privilege hardening migration restricts public RPC and pr
   assert.match(sql, /grant execute on function public[.]is_admin[(][)] to service_role/);
   assert.match(sql, /alter default privileges for role postgres in schema public revoke execute on functions from public, anon, authenticated/i);
   assert.match(sql, /alter default privileges for role supabase_admin in schema public revoke execute on functions from public, anon, authenticated/i);
+  assert.match(sql, /alter default privileges for role postgres revoke execute on functions from public/i);
+  assert.match(sql, /alter default privileges for role supabase_admin revoke execute on functions from public/i);
   const preflight=read('supabase/live_preflight_readonly.sql');
   assert.match(preflight, /API default function privilege audit/);
   assert.ok(preflight.includes("acldefault('f',function_owner.oid)"));
