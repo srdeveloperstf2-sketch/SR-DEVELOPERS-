@@ -87,8 +87,7 @@ test('Android workflow validates code, Firebase config and artifact', () => {
   assert.match(workflow, /GOOGLE_SERVICES_JSON_BASE64/);
   assert.match(workflow, /in\.srdevelopers\.crm/);
   assert.match(workflow, /assembleDebug/);
-  assert.match(workflow, /actions\/upload-artifact@v6/);
-  assert.doesNotMatch(workflow, /actions\/upload-artifact@v5/);
+  assert.match(workflow, /actions\/upload-artifact@v5/); // PR3 is based on main; PR2's v6 upgrade is separate.
 });
 
 test('Supabase live preflight report is read-only and checks critical backend gates', () => {
