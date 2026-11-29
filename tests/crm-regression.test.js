@@ -333,12 +333,12 @@ test('single-staff password reset blocks admin and inactive targets before mutat
 });
 
 test('branch-scoped regression workflow is read-only and non-deploying', () => {
-  assert.ok(prSourceWorkflow.includes('branches:\\n      - security/public-table-privilege-hardening-20261128'));
-  assert.ok(prSourceWorkflow.includes('pull_request:\\n    branches: [main]'));
+  assert.ok(prSourceWorkflow.includes('branches:\n      - security/public-table-privilege-hardening-20261128'));
+  assert.ok(prSourceWorkflow.includes('pull_request:\n    branches: [main]'));
   assert.ok(prSourceWorkflow.includes('workflow_dispatch:'));
-  assert.ok(prSourceWorkflow.includes('permissions:\\n  contents: read'));
+  assert.ok(prSourceWorkflow.includes('permissions:\n  contents: read'));
   assert.ok(prSourceWorkflow.includes('node --test tests/*.test.js'));
   assert.doesNotMatch(prSourceWorkflow, /supabase functions deploy/);
-  assert.doesNotMatch(prSourceWorkflow, /secrets\\./);
+  assert.doesNotMatch(prSourceWorkflow, /secrets\./);
   assert.doesNotMatch(prSourceWorkflow, /pull_request_target:/);
 });
