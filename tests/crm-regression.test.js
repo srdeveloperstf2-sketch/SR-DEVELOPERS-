@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const read = path => fs.readFileSync(path, 'utf8');
+const app = read('app.js');
 const auth = read('auth.js');
 const cloud = read('cloud-sync.js');
 const registerPush = read('supabase/functions/register-push-device/index.ts');
@@ -172,4 +173,21 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storage:window\.localStorage/);
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
+});
+
+
+test('payment and broker commission amounts reject invalid, zero and negative values', () => {
+  const start=app.indexOf('const positiveMoneyAmount=value=>');
+  const end=app.indexOf(';',start);
+  assert.ok(start>=0&&end>start,'money validator exists');
+  const helper=app.slice(start,end+1);
+  const positiveMoneyAmount=vm.runInNewContext(helper+';positiveMoneyAmount');
+  assert.equal(positiveMoneyAmount(''),null);
+  assert.equal(positiveMoneyAmount('abc'),null);
+  assert.equal(positiveMoneyAmount('0'),null);
+  assert.equal(positiveMoneyAmount('-50'),null);
+  assert.equal(positiveMoneyAmount('1,250.50'),1250.5);
+  assert.equal(positiveMoneyAmount('250'),250);
+  assert.match(app,/const amount=positiveMoneyAmount\(\$\('pAmount'\)\.value\);if\(amount===null\)/);
+  assert.match(app,/const amount=positiveMoneyAmount\(\$\('payAmount'\)\.value\);if\(amount===null\)/);
 });
