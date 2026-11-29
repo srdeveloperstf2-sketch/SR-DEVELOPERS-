@@ -11,6 +11,7 @@ const delivery = read('supabase/functions/deliver-crm-push/index.ts');
 const roles = read('supabase/role_access_migration.sql');
 const hardening = read('supabase/final_hardening_migration.sql');
 const workflow = read('.github/workflows/android-apk.yml');
+const emailReport = read('supabase/functions/send-crm-report/index.ts');
 
 test('auth session verifies active staff profile', () => {
   assert.match(auth, /from\('profiles'\)\.select\('full_name,role,is_active,employee_code'\)/);
@@ -172,4 +173,12 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storage:window\.localStorage/);
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
+});
+
+
+test('CRM email reports fail closed without configured verified sender', () => {
+  assert.match(emailReport, /const from = Deno\.env\.get\("REPORT_FROM_EMAIL"\);/);
+  assert.doesNotMatch(emailReport, /onboarding@resend\.dev/);
+  assert.match(emailReport, /!resendKey \|\| !from/);
+  assert.match(emailReport, /verified REPORT_FROM_EMAIL/);
 });
