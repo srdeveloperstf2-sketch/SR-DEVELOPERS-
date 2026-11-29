@@ -1,0 +1,37 @@
+name: PR source regression (safe)
+on:
+  push:
+    branches:
+      - security/public-table-privilege-hardening-20261128
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/pr-source-regression.yml'
+      - 'tests/**'
+      - 'package.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate CRM JavaScript syntax
+        run: |
+          node --check app.js
+          node --check emi.js
+          node --check cloud-sync.js
+          node --check auth.js
+          node --check staff-control.js
+          node --check notifications.js
+          node --check partner-admin.js
+          node --check crm-insights.js
+          node --check push-client.js
+      - name: Run CRM regression tests
+        run: node --test tests/*.test.js
