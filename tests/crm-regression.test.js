@@ -351,3 +351,11 @@ test('public table hardening revokes sequence UPDATE without removing insert-req
   assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public REVOKE UPDATE ON SEQUENCES FROM PUBLIC, anon, authenticated;/);
   assert.doesNotMatch(sql, /REVOKE (?:SELECT|USAGE) ON ALL SEQUENCES/);
 });
+
+
+test('anonymous API role cannot UPDATE existing or future public tables', () => {
+  const sql = publicTableHardening;
+  assert.match(sql, /REVOKE UPDATE ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon;/i);
+  assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE UPDATE ON TABLES FROM PUBLIC, anon;/i);
+  assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public REVOKE UPDATE ON TABLES FROM PUBLIC, anon;/i);
+});
