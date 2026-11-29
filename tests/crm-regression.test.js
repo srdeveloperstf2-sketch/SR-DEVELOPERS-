@@ -18,6 +18,7 @@ const bookingGuard = read('supabase/booking_duplicate_guard_migration.sql');
 const publicTableHardening = read('supabase/public_table_privilege_hardening.sql');
 const webhook = read('supabase/functions/timelinesai-webhook/index.ts');
 const bulkStaffReset = read('supabase/functions/admin-reset-all-staff-logins/index.ts');
+const prSourceWorkflow = read('.github/workflows/pr-source-regression.yml');
 const singleStaffReset = read('supabase/functions/admin-reset-staff-password/index.ts');
 
 test('auth session verifies active staff profile', () => {
@@ -329,4 +330,15 @@ test('single-staff password reset blocks admin and inactive targets before mutat
   const inactiveGuard = singleStaffReset.indexOf('target.is_active !== true');
   const mutation = singleStaffReset.indexOf('admin.auth.admin.updateUserById');
   assert.ok(adminGuard >= 0 && inactiveGuard >= 0 && mutation > adminGuard && mutation > inactiveGuard);
+});
+
+test('branch-scoped regression workflow is read-only and non-deploying', () => {
+  assert.ok(prSourceWorkflow.includes('branches:\\n      - security/public-table-privilege-hardening-20261128'));
+  assert.ok(prSourceWorkflow.includes('pull_request:\\n    branches: [main]'));
+  assert.ok(prSourceWorkflow.includes('workflow_dispatch:'));
+  assert.ok(prSourceWorkflow.includes('permissions:\\n  contents: read'));
+  assert.ok(prSourceWorkflow.includes('node --test tests/*.test.js'));
+  assert.doesNotMatch(prSourceWorkflow, /supabase functions deploy/);
+  assert.doesNotMatch(prSourceWorkflow, /secrets\\./);
+  assert.doesNotMatch(prSourceWorkflow, /pull_request_target:/);
 });
