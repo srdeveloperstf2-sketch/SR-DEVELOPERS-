@@ -179,13 +179,13 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
 const prSourceWorkflow = read('.github/workflows/pr-source-regression.yml');
 
 test('branch-scoped regression workflow is read-only and non-deploying', () => {
-  assert.ok(prSourceWorkflow.includes('branches:\\n      - fix/pin-fcm-deploy-cli-20261128'));
-  assert.ok(prSourceWorkflow.includes('pull_request:\\n    branches: [main]'));
+  assert.ok(prSourceWorkflow.includes('branches:\n      - fix/pin-fcm-deploy-cli-20261128'));
+  assert.ok(prSourceWorkflow.includes('pull_request:\n    branches: [main]'));
   assert.ok(prSourceWorkflow.includes('workflow_dispatch:'));
-  assert.ok(prSourceWorkflow.includes('permissions:\\n  contents: read'));
+  assert.ok(prSourceWorkflow.includes('permissions:\n  contents: read'));
   assert.ok(prSourceWorkflow.includes('node --test tests/*.test.js'));
   assert.doesNotMatch(prSourceWorkflow, /supabase functions deploy/);
-  assert.doesNotMatch(prSourceWorkflow, /secrets\\./);
+  assert.doesNotMatch(prSourceWorkflow, /secrets\./);
   assert.doesNotMatch(prSourceWorkflow, /pull_request_target:/);
 });
 
