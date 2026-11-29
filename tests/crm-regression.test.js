@@ -177,7 +177,7 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
 
 
 test('payment and broker commission amounts reject invalid, zero and negative values', () => {
-  const helperMatch=app.match(/const positiveMoneyAmount=value=>\{[\\s\\S]*?\};/);
+  const helperMatch=app.match(/const positiveMoneyAmount=value=>\{[\s\S]*?\};/);
   assert.ok(helperMatch,'money validator exists');
   const helper=helperMatch[0];
   const positiveMoneyAmount=vm.runInNewContext(helper+';positiveMoneyAmount');
