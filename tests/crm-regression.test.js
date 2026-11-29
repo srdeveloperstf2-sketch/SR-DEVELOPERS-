@@ -342,3 +342,12 @@ test('branch-scoped regression workflow is read-only and non-deploying', () => {
   assert.doesNotMatch(prSourceWorkflow, /secrets\./);
   assert.doesNotMatch(prSourceWorkflow, /pull_request_target:/);
 });
+
+
+test('public table hardening revokes sequence UPDATE without removing insert-required SELECT or USAGE', () => {
+  const sql = read('supabase/public_table_privilege_hardening.sql');
+  assert.match(sql, /REVOKE UPDATE ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon, authenticated;/);
+  assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE UPDATE ON SEQUENCES FROM PUBLIC, anon, authenticated;/);
+  assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public REVOKE UPDATE ON SEQUENCES FROM PUBLIC, anon, authenticated;/);
+  assert.doesNotMatch(sql, /REVOKE (?:SELECT|USAGE) ON ALL SEQUENCES/);
+});
