@@ -41,4 +41,11 @@ revoke execute on function public.sr_notify_new_lead_record() from public, anon,
 revoke execute on function public.sr_notify_new_signup_request() from public, anon, authenticated;
 revoke execute on function public.sr_notify_new_staff_profile() from public, anon, authenticated;
 
+-- Harden future functions created by the two live public-schema owners as well.
+-- New RLS helpers must receive an explicit authenticated grant after creation.
+alter default privileges for role postgres in schema public
+  revoke execute on functions from public, anon, authenticated;
+alter default privileges for role supabase_admin in schema public
+  revoke execute on functions from public, anon, authenticated;
+
 commit;
