@@ -361,10 +361,6 @@ test('anonymous API role cannot read/delete/update existing tables or receive fu
   assert.match(sql, /REVOKE INSERT ON ALL TABLES IN SCHEMA public FROM PUBLIC;/i);
   assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM PUBLIC, anon;/i);
   assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM PUBLIC, anon;/i);
-  assert.doesNotMatch(sql, /REVOKE INSERT ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon;/i, 'preserve existing anon signup INSERT grant');
-});
-
-test('public table hardening revokes anonymous INSERT except the signup-request table', () => {
-  assert.match(publicTableHardening, /revoke insert on all tables in schema public from public, anon/i);
-  assert.match(publicTableHardening, /grant insert on table public\\.staff_signup_requests to anon/i);
+  assert.match(sql, /REVOKE INSERT ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon;/i, 'remove anonymous INSERT grants across public tables');
+  assert.match(sql, /GRANT INSERT ON TABLE public\\.staff_signup_requests TO anon;/i, 'preserve the narrowly scoped signup INSERT grant');
 });
