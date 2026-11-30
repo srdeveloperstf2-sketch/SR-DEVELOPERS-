@@ -41,3 +41,40 @@ test('lead index preserves first cached duplicate and resolves child owners fail
   assert.equal(visibleOwner('followups',{lead:'lead-1'},{}),true);
   assert.equal(visibleOwner('followups',{lead:'missing'},{}),false,'unknown lead remains hidden');
 });
+
+
+test('deleted lead is removed from owner index before queued child sync',async()=>{
+  const events=[];
+  const user={id:'staff-1'};
+  const profile={id:user.id,full_name:'Staff',role:'sales_executive',is_active:true};
+  const lead={id:'lead-1',customer_name:'Customer',owner_id:user.id,created_by:user.id};
+  const followup={id:'follow-1',lead:'lead-1',created_by:user.id};
+  const initialRows=[
+    {id:lead.id,record_type:'lead',payload:lead,owner_id:user.id,created_by:user.id},
+    {id:followup.id,record_type:'followup',payload:followup,owner_id:null,created_by:user.id}
+  ];
+  const store=new Map();
+  const localStorage={getItem(k){return store.has(k)?store.get(k):null},setItem(k,v){store.set(k,String(v))}};
+  const window={srDb:{leads:[lead],followups:[followup]},addEventListener(){},dispatchEvent(e){events.push(e.type)},srRender(){}};
+  class FakeCustomEvent{constructor(type,options={}){this.type=type;this.detail=options.detail}}
+  const upserts=[];
+  const client={from(table){
+    let mode='select',eqCount=0;
+    const q={
+      select(){mode='select';return q},
+      eq(){if(table==='profiles')return Promise.resolve({data:[profile],error:null});if(mode==='delete'){eqCount++;return eqCount===2?Promise.resolve({error:null}):q;}return q;},
+      order(){return q},
+      range(){return Promise.resolve({data:initialRows,error:null}},
+      delete(){mode='delete';eqCount=0;return q},
+      upsert(rows){upserts.push(rows);return Promise.resolve({error:null}}
+    };
+    return q;
+  }};
+  vm.runInNewContext(source,{window,localStorage,CustomEvent:FakeCustomEvent,console:{warn(){},error(){}},setTimeout(){return 0},crypto:{randomUUID(){return 'test-generated-id'}}});
+  await window.srCloudInit(client,user,profile);
+  window.srDb.leads=window.srDb.leads.filter(x=>x.id!=='lead-1');
+  await window.srCloudDelete('leads','lead-1');
+  await window.srCloudPersist(window.srDb);
+  assert.equal(upserts.length,0,'orphaned child should not be uploaded using a deleted lead owner');
+  assert.ok(events.includes('sr-cloud-delete-complete'));
+});
