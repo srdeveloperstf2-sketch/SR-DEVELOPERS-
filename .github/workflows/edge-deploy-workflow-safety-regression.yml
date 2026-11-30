@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/manual-edge-deploy-confirmation-20261130
+      - fix/edge-deploy-scope-tests-20261201
     paths:
       - '.github/workflows/deploy-all-edge-functions.yml'
       - 'tests/edge-deploy-workflow-safety.test.js'
