@@ -7,7 +7,7 @@ const webhook = fs.readFileSync(new URL('../supabase/functions/timelinesai-webho
 test('TimelinesAI webhook logs message presence and only a masked phone suffix', () => {
   const receivedStart = webhook.indexOf('console.log("timelinesai-webhook: received", JSON.stringify({');
   const receivedEnd = webhook.indexOf('\n  }));', receivedStart);
-  assert.ok(receivedStart >= 0 && receivedivedEnd > receivedivedStart, 'received-event log block must exist');
+  assert.ok(receivedStart >= 0 && receivedEnd > receivedStart, 'received-event log block must exist');
   const receivedLog = webhook.slice(receivedStart, receivedEnd);
   assert.match(receivedLog, /hasPhone:\s*!!phone/);
   assert.match(receivedLog, /hasText:\s*!!text/);
