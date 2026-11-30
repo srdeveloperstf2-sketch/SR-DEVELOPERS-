@@ -71,6 +71,8 @@
   }
   async function deleteRecord(key,id){
     if(!types[key]||!id)return;
+    // Keep ownership inference consistent with the local cache after lead deletion.
+    if(key==='leads')leadById.delete(id);
     const pending=readDeleteQueue();
     if(!pending.some(x=>x.key===key&&x.id===id)){pending.push({key,id});writeDeleteQueue(pending);}
     if(!ready||!client||!user)return {queued:true};
