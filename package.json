@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "S.R. Developers Real Estate CRM Android wrapper",
+  "type": "module",
   "scripts": {
     "build": "node -e \"console.log('Static web assets are packaged by the Android workflow')\""
   },
