@@ -64,9 +64,9 @@ test('deleted lead is removed from owner index before queued child sync',async()
       select(){mode='select';return q},
       eq(){if(table==='profiles')return Promise.resolve({data:[profile],error:null});if(mode==='delete'){eqCount++;return eqCount===2?Promise.resolve({error:null}):q;}return q;},
       order(){return q},
-      range(){return Promise.resolve({data:initialRows,error:null}},
+      range(){return Promise.resolve({data:initialRows,error:null})},
       delete(){mode='delete';eqCount=0;return q},
-      upsert(rows){upserts.push(rows);return Promise.resolve({error:null}}
+      upsert(rows){upserts.push(rows);return Promise.resolve({error:null})}
     };
     return q;
   }};
