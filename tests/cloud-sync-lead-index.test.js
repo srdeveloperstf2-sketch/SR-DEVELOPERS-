@@ -78,3 +78,35 @@ test('deleted lead is removed from owner index before queued child sync',async()
   assert.equal(upserts.length,0,'orphaned child should not be uploaded using a deleted lead owner');
   assert.ok(events.includes('sr-cloud-delete-complete'));
 });
+
+
+test('persist rebuilds lead index so newly added leads sync their child activity',async()=>{
+  const events=[];
+  const user={id:'staff-1'};
+  const profile={id:user.id,full_name:'Staff',role:'sales_executive',is_active:true};
+  const store=new Map();
+  const localStorage={getItem(k){return store.has(k)?store.get(k):null},setItem(k,v){store.set(k,String(v))}};
+  const window={srDb:{leads:[],followups:[]},addEventListener(){},dispatchEvent(e){events.push(e.type)},srRender(){}};
+  class FakeCustomEvent{constructor(type,options={}){this.type=type;this.detail=options.detail}}
+  const upserts=[];
+  const client={from(table){
+    const q={
+      select(){return q},
+      eq(){if(table==='profiles')return Promise.resolve({data:[profile],error:null});return q},
+      order(){return q},
+      range(){return Promise.resolve({data:[],error:null})},
+      delete(){return q},
+      upsert(rows){upserts.push(rows);return Promise.resolve({error:null})}
+    };
+    return q;
+  }};
+  vm.runInNewContext(source,{window,localStorage,CustomEvent:FakeCustomEvent,console:{warn(){},error(){}},setTimeout(){return 0},crypto:{randomUUID(){return 'test-generated-id'}}});
+  await window.srCloudInit(client,user,profile);
+  const lead={id:'lead-new',owner_id:user.id,created_by:user.id,assigned:'Staff'};
+  const followup={id:'followup-new',lead:lead.id,created_by:user.id,notes:'new lead follow-up'};
+  window.srDb.leads.push(lead);
+  window.srDb.followups.push(followup);
+  await window.srCloudPersist(window.srDb);
+  assert.ok(upserts.some(rows=>rows.some(row=>row.id==='followup-new'&&row.owner_id===user.id)),
+    'follow-up for a lead created after init must be uploaded with its lead owner');
+});
