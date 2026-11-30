@@ -21,6 +21,9 @@
   const canWriteOwner=ownerId=>!!ownerId&&(isAdmin()||ownerId===user?.id||accessibleOwnerIds.has(ownerId));
   async function persist(db){
     if(!ready||!client||!user)return;
+    // Rebuild before owner inference: local leads may have been created or edited
+    // after initial hydration, otherwise child activity can be silently skipped.
+    leadById=indexLeads(db.leads);
     const rows=[];
     for(const [key,type] of Object.entries(types)){
       for(const raw of (db[key]||[])){
