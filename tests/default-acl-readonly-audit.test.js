@@ -18,6 +18,8 @@ test('default ACL audit covers global and API schema overrides', () => {
 test('future function ACL defaults are revoked in schemas with live API-role grants', () => {
   const hardening = fs.readFileSync(new URL('../supabase/security_definer_function_privilege_hardening.sql', import.meta.url), 'utf8');
   const scopes = [
+    ['postgres', 'public'],
+    ['supabase_admin', 'public'],
     ['postgres', 'storage'],
     ['supabase_admin', 'graphql'],
     ['supabase_admin', 'graphql_public'],
@@ -35,4 +37,16 @@ test('default ACL audit is a single read-only SELECT', () => {
   assert.equal(statements.length, 1, 'audit should contain exactly one SQL statement');
   assert.match(statements[0], /^select\b/i);
   assert.doesNotMatch(withoutComments, /\b(?:alter|create|drop|insert|update|delete|grant|revoke|truncate|merge|do)\b/i);
+});
+
+
+test('future global function defaults remove PUBLIC EXECUTE for both function creators', () => {
+  const hardening = fs.readFileSync(new URL('../supabase/security_definer_function_privilege_hardening.sql', import.meta.url), 'utf8');
+  for (const creator of ['postgres', 'supabase_admin']) {
+    assert.match(
+      hardening,
+      new RegExp(`alter default privileges for role ${creator} revoke execute on functions from public`, 'i'),
+      `global default EXECUTE must be revoked for ${creator}`,
+    );
+  }
 });
