@@ -24,6 +24,6 @@ test('package explicitly declares ESM for Node regression tests', () => {
 test('browser scripts do not use CommonJS require or exports', () => {
   for (const path of browserScripts) {
     const source = fs.readFileSync(new URL(path, import.meta.url), 'utf8');
-    assert.doesNotMatch(source, /\\brequire\\s*\\(|\\bmodule\\.exports\\b|\\bexports\\s*\\./, path);
+    assert.doesNotMatch(source, /\brequire\s*\(|\bmodule\.exports\b|\bexports\s*\./, path);
   }
 });
