@@ -173,3 +173,22 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
 });
+
+test('FK index remediation contains exactly 24 missing additive indexes from the fresh live catalog', () => {
+  const sql = read('supabase/foreign_key_index_remediation.sql');
+  const expected = [["admin_notifications","actor_id"],["admin_notifications","owner_id"],["bookings","created_by"],["bookings","lead_id"],["bookings","project_id"],["call_logs","caller_id"],["call_logs","lead_id"],["channel_partners","created_by"],["channel_partners","relationship_manager"],["crm_records","created_by"],["followups","created_by"],["followups","lead_id"],["leads","created_by"],["leads","project_id"],["leave_requests","reviewed_by"],["partner_commissions","booking_id"],["partner_commissions","created_by"],["site_visits","assigned_to"],["site_visits","created_by"],["site_visits","lead_id"],["staff_signup_requests","reviewed_by"],["targets","created_by"],["targets","user_id"],["team_messages","sender_id"]];
+  for (const [table, column] of expected) {
+    assert.ok(sql.toLowerCase().includes('create index if not exists idx_fk_'+table+'_'+column+' on public.'+table+'('+column+');'));
+  }
+  assert.equal((sql.match(/^create index if not exists idx_fk_/gmi)||[]).length, 24);
+  assert.doesNotMatch(sql, /drop\\s+index|delete\\s+from|truncate|alter\\s+table/i);
+});
+
+
+test('branch regression workflow uses Node 24-compatible actions and disables cache',()=>{
+  const ci=read('.github/workflows/crm-database-source-regression.yml');
+  assert.ok(ci.includes('actions/checkout@v5'));
+  assert.ok(ci.includes('actions/setup-node@v5'));
+  assert.ok(ci.includes('package-manager-cache: false'));
+  assert.ok(!ci.includes('actions/checkout@v4')&&!ci.includes('actions/setup-node@v4'));
+});
