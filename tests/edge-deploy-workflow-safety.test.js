@@ -28,10 +28,36 @@ test('deployment keeps the CLI pinned and credential validation fail-closed', ()
   assert.match(workflow, /supabase functions deploy "\$fn" --project-ref "\$PROJECT_REF" --yes/);
 });
 
+test('production environment is attached and deploy allowlist excludes staff reset/status and outbound email', () => {
+  assert.match(workflow, /^\s*environment:\s*production\s*$/m);
+  const match = workflow.match(/for fn in ([^\n]+); do/);
+  assert.ok(match, 'workflow must use a scoped function deployment list');
+  const allowlist = match[1].trim().split(/\s+/);
+  assert.deepEqual(allowlist, [
+    'create-partner-login',
+    'create-staff-login',
+    'deliver-crm-push',
+    'login-with-employee-code',
+    'register-push-device',
+    'timelinesai-webhook',
+  ]);
+  for (const blocked of ['admin-reset-staff-password', 'admin-toggle-staff-status', 'admin-reset-all-staff-logins', 'send-crm-report', 'crm-daily-reports']) {
+    assert.ok(!allowlist.includes(blocked), `deployment allowlist must exclude ${blocked}`);
+  }
+});
+
 test('deployment safety regression workflow uses Node 24-compatible action majors', () => {
   const regression = fs.readFileSync(new URL('../.github/workflows/edge-deploy-workflow-safety-regression.yml', import.meta.url), 'utf8');
   assert.match(regression, /actions\/checkout@v5/);
   assert.match(regression, /actions\/setup-node@v5/);
   assert.doesNotMatch(regression, /actions\/checkout@v4/);
   assert.doesNotMatch(regression, /actions\/setup-node@v4/);
+});
+
+test('push regression trigger covers both deployment-safety branches', () => {
+  const regression = fs.readFileSync(new URL('../.github/workflows/edge-deploy-workflow-safety-regression.yml', import.meta.url), 'utf8');
+  const pushBlock = regression.split(/^  pull_request:/m)[0];
+  assert.match(pushBlock, /^\s+push:\s*$/m);
+  assert.match(pushBlock, /^\s+- fix\/manual-edge-deploy-confirmation-20261130\s*$/m);
+  assert.match(pushBlock, /^\s+- fix\/edge-deploy-scope-tests-20261201\s*$/m);
 });

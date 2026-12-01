@@ -47,7 +47,7 @@ jobs:
           PROJECT_REF=amzqgvyslzvhcilawunc
           # Do not redeploy bulk staff-reset or the retired email-report function.
           # They remain excluded until their separately reviewed decommission/remediation.
-          for fn in admin-reset-staff-password admin-toggle-staff-status create-partner-login create-staff-login deliver-crm-push login-with-employee-code register-push-device timelinesai-webhook; do
+          for fn in create-partner-login create-staff-login deliver-crm-push login-with-employee-code register-push-device timelinesai-webhook; do
             echo "Deploying Edge Function: $fn"
             deployed=0
             for attempt in 1 2 3; do
