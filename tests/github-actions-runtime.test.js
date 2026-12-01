@@ -22,7 +22,7 @@ test('signed release workflow uses Node 24-compatible action majors', () => {
 });
 
 test('Supabase deploy workflow remains manual-only and uses Node 24-compatible actions', () => {
-  assert.ok(deployEventLines.includes('workflow_dispatch'));
+  assert.ok(deployEventLines.includes('workflow_dispatch:'));
   assert.ok(!deployEventLines.includes('push:'));
   assert.ok(!deployEventLines.includes('pull_request:'));
   assert.ok(deploy.includes('actions/checkout@v5'));
