@@ -110,3 +110,12 @@ test('persist rebuilds lead index so newly added leads sync their child activity
   assert.ok(upserts.some(rows=>rows.some(row=>row.id==='followup-new'&&row.owner_id===user.id)),
     'follow-up for a lead created after init must be uploaded with its lead owner');
 });
+
+
+test('Cloud Sync regression workflow uses Node 24-compatible actions and disables package cache',()=>{
+  const workflow=fs.readFileSync(new URL('../.github/workflows/cloud-sync-lead-owner-index-regression.yml',import.meta.url),'utf8');
+  assert.match(workflow,/actions\\/checkout@v5/);
+  assert.match(workflow,/actions\\/setup-node@v5/);
+  assert.match(workflow,/package-manager-cache:\\s*false/);
+  assert.doesNotMatch(workflow,/actions\\/(?:checkout|setup-node)@v4/);
+});
