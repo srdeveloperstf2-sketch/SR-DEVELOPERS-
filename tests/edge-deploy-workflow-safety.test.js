@@ -28,14 +28,12 @@ test('deployment keeps the CLI pinned and credential validation fail-closed', ()
   assert.match(workflow, /supabase functions deploy "\$fn" --project-ref "\$PROJECT_REF" --yes/);
 });
 
-test('production environment is attached and deploy allowlist excludes bulk reset and outbound email', () => {
+test('production environment is attached and deploy allowlist excludes staff reset/status and outbound email', () => {
   assert.match(workflow, /^\s*environment:\s*production\s*$/m);
   const match = workflow.match(/for fn in ([^\n]+); do/);
   assert.ok(match, 'workflow must use a scoped function deployment list');
   const allowlist = match[1].trim().split(/\s+/);
   assert.deepEqual(allowlist, [
-    'admin-reset-staff-password',
-    'admin-toggle-staff-status',
     'create-partner-login',
     'create-staff-login',
     'deliver-crm-push',
@@ -43,7 +41,7 @@ test('production environment is attached and deploy allowlist excludes bulk rese
     'register-push-device',
     'timelinesai-webhook',
   ]);
-  for (const blocked of ['admin-reset-all-staff-logins', 'send-crm-report', 'crm-daily-reports']) {
+  for (const blocked of ['admin-reset-staff-password', 'admin-toggle-staff-status', 'admin-reset-all-staff-logins', 'send-crm-report', 'crm-daily-reports']) {
     assert.ok(!allowlist.includes(blocked), `deployment allowlist must exclude ${blocked}`);
   }
 });
