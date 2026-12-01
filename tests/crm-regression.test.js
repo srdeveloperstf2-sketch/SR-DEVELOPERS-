@@ -182,3 +182,12 @@ test('CRM email reports fail closed without configured verified sender', () => {
   assert.match(emailReport, /!resendKey \|\| !from/);
   assert.match(emailReport, /verified REPORT_FROM_EMAIL/);
 });
+
+
+test('branch regression workflow uses Node 24-compatible actions and disables cache',()=>{
+  const ci=read('.github/workflows/source-regression.yml');
+  assert.ok(ci.includes('actions/checkout@v5'));
+  assert.ok(ci.includes('actions/setup-node@v5'));
+  assert.ok(ci.includes('package-manager-cache: false'));
+  assert.ok(!ci.includes('actions/checkout@v4')&&!ci.includes('actions/setup-node@v4'));
+});
