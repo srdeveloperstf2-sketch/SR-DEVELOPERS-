@@ -44,3 +44,12 @@ test('lead and profile access helpers fail closed when current role is null', ()
   assert.match(profileHelper[0], /public\.current_role\(\)\s+is\s+not\s+null/i);
   assert.match(leadHelper[0], /public\.current_role\(\)\s+is\s+not\s+null/i);
 });
+
+
+test('Inactive Staff guard workflow uses Node 24-compatible actions and disables package cache',()=>{
+  const workflow=fs.readFileSync(new URL('../.github/workflows/inactive-staff-lead-insert-guard.yml',import.meta.url),'utf8');
+  assert.match(workflow,/actions\\/checkout@v5/);
+  assert.match(workflow,/actions\\/setup-node@v5/);
+  assert.match(workflow,/package-manager-cache:\\s*false/);
+  assert.doesNotMatch(workflow,/actions\\/(?:checkout|setup-node)@v4/);
+});
