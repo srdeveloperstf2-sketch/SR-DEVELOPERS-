@@ -50,3 +50,21 @@ test('future global function defaults remove PUBLIC EXECUTE for both function cr
     );
   }
 });
+
+test('future table defaults remove RLS-bypassing privileges in every live API schema scope', () => {
+  const tableHardening = fs.readFileSync(new URL('../supabase/public_table_privilege_hardening.sql', import.meta.url), 'utf8');
+  const scopes = [
+    ['postgres', 'public'],
+    ['supabase_admin', 'public'],
+    ['postgres', 'storage'],
+    ['supabase_admin', 'graphql'],
+    ['supabase_admin', 'graphql_public'],
+  ];
+  for (const [creator, schema] of scopes) {
+    assert.match(
+      tableHardening,
+      new RegExp(`alter default privileges for role ${creator} in schema ${schema} revoke truncate, maintain, trigger, references on tables from public, anon, authenticated`, 'i'),
+      `future table defaults must revoke RLS-bypassing privileges for ${creator} in ${schema}`,
+    );
+  }
+});
