@@ -53,3 +53,11 @@ test('deployment safety regression workflow uses Node 24-compatible action major
   assert.doesNotMatch(regression, /actions\/checkout@v4/);
   assert.doesNotMatch(regression, /actions\/setup-node@v4/);
 });
+
+test('push regression trigger covers both deployment-safety branches', () => {
+  const regression = fs.readFileSync(new URL('../.github/workflows/edge-deploy-workflow-safety-regression.yml', import.meta.url), 'utf8');
+  const pushBlock = regression.split(/^  pull_request:/m)[0];
+  assert.match(pushBlock, /^\s+push:\s*$/m);
+  assert.match(pushBlock, /^\s+- fix\/manual-edge-deploy-confirmation-20261130\s*$/m);
+  assert.match(pushBlock, /^\s+- fix\/edge-deploy-scope-tests-20261201\s*$/m);
+});
