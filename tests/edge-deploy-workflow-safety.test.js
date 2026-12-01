@@ -27,3 +27,11 @@ test('deployment keeps the CLI pinned and credential validation fail-closed', ()
   assert.match(workflow, /supabase login --token "\$SUPABASE_ACCESS_TOKEN"/);
   assert.match(workflow, /supabase functions deploy "\$fn" --project-ref "\$PROJECT_REF" --yes/);
 });
+
+test('deployment safety regression workflow uses Node 24-compatible action majors', () => {
+  const regression = fs.readFileSync(new URL('../.github/workflows/edge-deploy-workflow-safety-regression.yml', import.meta.url), 'utf8');
+  assert.match(regression, /actions\/checkout@v5/);
+  assert.match(regression, /actions\/setup-node@v5/);
+  assert.doesNotMatch(regression, /actions\/checkout@v4/);
+  assert.doesNotMatch(regression, /actions\/setup-node@v4/);
+});
