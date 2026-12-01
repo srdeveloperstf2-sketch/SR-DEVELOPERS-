@@ -190,3 +190,12 @@ test('payment and broker commission amounts reject invalid, zero and negative va
   assert.match(app,/const amount=positiveMoneyAmount\(\$\('pAmount'\)\.value\);if\(amount===null\)/);
   assert.match(app,/const amount=positiveMoneyAmount\(\$\('payAmount'\)\.value\);if\(amount===null\)/);
 });
+
+
+test('branch regression workflow uses Node 24-compatible actions and disables cache',()=>{
+  const ci=read('.github/workflows/source-regression.yml');
+  assert.ok(ci.includes('actions/checkout@v5'));
+  assert.ok(ci.includes('actions/setup-node@v5'));
+  assert.ok(ci.includes('package-manager-cache: false'));
+  assert.ok(!ci.includes('actions/checkout@v4')&&!ci.includes('actions/setup-node@v4'));
+});
