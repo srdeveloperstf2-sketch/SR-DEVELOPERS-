@@ -25,13 +25,13 @@ test('package explicitly declares ESM for Node regression tests', () => {
 test('browser scripts do not use CommonJS require or exports', () => {
   for (const path of browserScripts) {
     const source = fs.readFileSync(new URL(path, import.meta.url), 'utf8');
-    assert.doesNotMatch(source, /\\brequire\\s*\\(|\\bmodule\\.exports\\b|\\bexports\\s*\\./, path);
+    assert.doesNotMatch(source, /\brequire\s*\(|\bmodule\.exports\b|\bexports\s*\./, path);
   }
 });
 
 test('regression workflow uses Node 24-compatible actions without package cache', () => {
-  assert.match(workflow, /actions\\/checkout@v5/);
-  assert.match(workflow, /actions\\/setup-node@v5/);
-  assert.match(workflow, /package-manager-cache:\\s*false/);
-  assert.doesNotMatch(workflow, /actions\\/(?:checkout|setup-node)@v4/);
+  assert.match(workflow, /actions\/checkout@v5/);
+  assert.match(workflow, /actions\/setup-node@v5/);
+  assert.match(workflow, /package-manager-cache:\s*false/);
+  assert.doesNotMatch(workflow, /actions\/(?:checkout|setup-node)@v4/);
 });
