@@ -1,0 +1,27 @@
+name: Inactive Staff Lead Insert Guard
+on:
+  push:
+    branches:
+      - fix/inactive-staff-lead-insert-guard-20261201
+  pull_request:
+    branches: [main]
+    paths:
+      - supabase/rls_inactive_staff_access_guard.sql
+      - tests/inactive-staff-lead-insert-guard.test.js
+      - .github/workflows/inactive-staff-lead-insert-guard.yml
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        run: node --check cloud-sync.js
+      - name: Run CRM regression tests
+        run: node --test tests/*.test.js
