@@ -19,3 +19,16 @@ test('TimelinesAI webhook logs message presence and only a masked phone suffix',
   assert.match(createdLog[0], /phoneLast4:\s*last10\.slice\(-4\)/);
   assert.doesNotMatch(createdLog[0], /\bphone\s*:\s*phone\b/);
 });
+
+
+test('webhook secret prefers header, warns on legacy query, and never logs secret values', () => {
+  const headerSecret = webhook.indexOf('const headerSecret = req.headers.get("x-webhook-secret");');
+  const legacyQuerySecret = webhook.indexOf('const legacyQuerySecret = new URL(req.url).searchParams.get("secret");');
+  assert.ok(headerSecret >= 0 && legacyQuerySecret > headerSecret, 'header secret must be read before legacy query secret');
+  assert.match(webhook, /const supplied = headerSecret \|\| legacyQuerySecret;/);
+  assert.match(webhook, /if \(!headerSecret && legacyQuerySecret\)/);
+  assert.match(webhook, /legacy query-secret auth used/);
+  assert.match(webhook, /crypto\.subtle\.digest\("SHA-256"/);
+  assert.match(webhook, /secretMatches = diff === 0;/);
+  assert.doesNotMatch(webhook, /console\.(?:log|warn|error)[^;\n]*\b(?:expected|supplied|headerSecret|legacyQuerySecret)\b/);
+});
