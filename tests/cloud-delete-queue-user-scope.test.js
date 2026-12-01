@@ -67,3 +67,12 @@ test('pending cloud deletes are account-scoped and legacy queue is quarantined w
   assert.deepEqual(JSON.parse(storage.getItem('srcrm_pending_cloud_deletes_v1_quarantine')), legacy);
   assert.equal(storage.getItem('srcrm_pending_cloud_deletes_v1'), null);
 });
+
+
+test('Cloud Delete Queue workflow uses Node 24-compatible actions and disables package cache',()=>{
+  const workflow=fs.readFileSync(new URL('../.github/workflows/cloud-delete-queue-user-scope.yml',import.meta.url),'utf8');
+  assert.match(workflow,/actions\\/checkout@v5/);
+  assert.match(workflow,/actions\\/setup-node@v5/);
+  assert.match(workflow,/package-manager-cache:\\s*false/);
+  assert.doesNotMatch(workflow,/actions\\/(?:checkout|setup-node)@v4/);
+});
