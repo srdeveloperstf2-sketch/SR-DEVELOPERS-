@@ -183,3 +183,12 @@ test('FK index remediation contains exactly 24 missing additive indexes from the
   assert.equal((sql.match(/^create index if not exists idx_fk_/gmi)||[]).length, 24);
   assert.doesNotMatch(sql, /drop\\s+index|delete\\s+from|truncate|alter\\s+table/i);
 });
+
+
+test('branch regression workflow uses Node 24-compatible actions and disables cache',()=>{
+  const ci=read('.github/workflows/crm-database-source-regression.yml');
+  assert.ok(ci.includes('actions/checkout@v5'));
+  assert.ok(ci.includes('actions/setup-node@v5'));
+  assert.ok(ci.includes('package-manager-cache: false'));
+  assert.ok(!ci.includes('actions/checkout@v4')&&!ci.includes('actions/setup-node@v4'));
+});
