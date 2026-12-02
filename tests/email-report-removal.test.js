@@ -9,17 +9,17 @@ test('outbound CRM email report sender and scheduled workflows are removed', () 
     'supabase/functions/send-crm-report/index.ts',
   ];
   for (const path of removedPaths) {
-    assert.equal(fs.existsSync(path), false, `outbound email-report component must remain removed: ${path}`);
+    assert.equal(fs.existsSync(path), false, \`outbound email-report component must remain removed: \${path}\`);
   }
 });
 
 test('legacy crm-daily-reports Edge Function is a non-sending 410 tombstone', () => {
   const retired = fs.readFileSync(new URL('../supabase/functions/crm-daily-reports/index.ts', import.meta.url), 'utf8');
-  assert.match(retired, /Deno\\.serve/);
-  assert.match(retired, /status:\\s*410/);
+  assert.match(retired, /Deno\.serve/);
+  assert.match(retired, /status:\s*410/);
   assert.match(retired, /CRM email reports are retired/);
-  assert.doesNotMatch(retired, /createClient|RESEND_API_KEY|api\\.resend\\.com|CRM_REPORT_CRON_SECRET|SUPABASE_SERVICE_ROLE_KEY|sendEmail|fetch\\(/i);
-  assert.doesNotMatch(retired, /\\.from\\(/);
+  assert.doesNotMatch(retired, /createClient|RESEND_API_KEY|api\.resend\.com|CRM_REPORT_CRON_SECRET|SUPABASE_SERVICE_ROLE_KEY|sendEmail|fetch\(/i);
+  assert.doesNotMatch(retired, /\.from\(/);
 });
 
 test('email report removal workflow uses Node 24-compatible actions and disables cache', () => {
