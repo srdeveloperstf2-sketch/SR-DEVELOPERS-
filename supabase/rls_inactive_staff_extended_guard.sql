@@ -31,6 +31,12 @@ drop policy if exists crm_records_delete_scope on public.crm_records;
 create policy crm_records_delete_scope on public.crm_records for delete to authenticated
 using (public.current_role() is not null and (public.is_admin() or created_by=auth.uid()));
 
+-- Project data stays readable to every active CRM role, but stale JWTs from
+-- inactive profiles must not bypass the app's active-profile login gate.
+drop policy if exists projects_read on public.projects;
+create policy projects_read on public.projects for select to authenticated
+using (public.current_role() is not null);
+
 -- Attendance self-access is also gated by active staff status.
 drop policy if exists attendance_read_scope on public.attendance;
 create policy attendance_read_scope on public.attendance for select to authenticated
