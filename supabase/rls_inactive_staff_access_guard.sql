@@ -50,6 +50,16 @@ drop policy if exists leads_read_scope on public.leads;
 create policy leads_read_scope on public.leads for select to authenticated
 using (public.can_access_lead(id));
 
+drop policy if exists leads_insert_self on public.leads;
+create policy leads_insert_self on public.leads for insert to authenticated
+with check (
+  public.current_role() is not null
+  and created_by=auth.uid() and (
+    assigned_to=auth.uid() or public.is_admin() or
+    (public.is_manager() and assigned_to in (select p.id from public.profiles p where p.manager_id=auth.uid() and p.is_active=true))
+  )
+);
+
 -- Remove direct owner/creator bypasses from legacy tables: all child records
 -- must inherit active-user and parent-lead access checks.
 drop policy if exists followups_scope on public.followups;
