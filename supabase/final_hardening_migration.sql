@@ -79,7 +79,31 @@ with check (
 drop policy if exists crm_records_update_scope on public.crm_records;
 create policy crm_records_update_scope on public.crm_records for update to authenticated
 using (public.is_admin() or created_by=auth.uid() or owner_id=auth.uid() or public.is_in_my_team(owner_id))
-with check (public.is_admin() or created_by=auth.uid() or owner_id=auth.uid() or public.is_in_my_team(owner_id));
+with check (public.is_admin() or owner_id=auth.uid() or public.is_in_my_team(owner_id));
+
+-- Keep creator attribution immutable for non-admin clients. RLS WITH CHECK sees
+-- only the new row, so it cannot by itself compare created_by before and after.
+create or replace function public.crm_records_guard_creator_change()
+returns trigger
+language plpgsql
+security invoker
+set search_path=public,auth
+as $
+begin
+  if new.created_by is distinct from old.created_by
+     and not public.is_admin()
+     and auth.role() is distinct from 'service_role' then
+    raise exception 'created_by cannot be changed by non-admin users'
+      using errcode='42501';
+  end if;
+  return new;
+end;
+$;
+revoke all on function public.crm_records_guard_creator_change() from public, anon, authenticated;
+drop trigger if exists crm_records_guard_creator_change on public.crm_records;
+create trigger crm_records_guard_creator_change
+before update of created_by on public.crm_records
+for each row execute function public.crm_records_guard_creator_change();
 
 drop policy if exists crm_records_delete_scope on public.crm_records;
 create policy crm_records_delete_scope on public.crm_records for delete to authenticated
