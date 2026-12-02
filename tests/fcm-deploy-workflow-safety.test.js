@@ -32,3 +32,16 @@ test('FCM workflow uses pinned CLI and deploys only the reviewed functions', () 
   assert.match(workflow, /environment:\s*production/);
   assert.match(workflow, /permissions:\s*\n\s+contents:\s*read/);
 });
+
+
+test('FCM deploy and regression workflows use Node 24-compatible actions', () => {
+  assert.match(workflow, /actions\\/checkout@v5/);
+  assert.match(workflow, /actions\\/setup-node@v5/);
+  assert.doesNotMatch(workflow, /actions\\/checkout@v4|actions\\/setup-node@v4/);
+  assert.match(workflow, /package-manager-cache:\\s*false/);
+  const regression = fs.readFileSync(new URL('../.github/workflows/fcm-deploy-safety-regression.yml', import.meta.url), 'utf8');
+  assert.match(regression, /actions\\/checkout@v5/);
+  assert.match(regression, /actions\\/setup-node@v5/);
+  assert.doesNotMatch(regression, /actions\\/checkout@v4|actions\\/setup-node@v4/);
+  assert.match(regression, /package-manager-cache:\\s*false/);
+});
