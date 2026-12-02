@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - supabase/rls_inactive_staff_access_guard.sql
+      - supabase/rls_inactive_staff_extended_guard.sql
       - tests/inactive-staff-lead-insert-guard.test.js
       - .github/workflows/inactive-staff-lead-insert-guard.yml
   workflow_dispatch:
