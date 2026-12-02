@@ -21,10 +21,10 @@ test('inactive staff cannot create a lead through direct self-assignment', () =>
   assert.doesNotMatch(guard, /\b(?:drop|truncate)\s+table\b|\bdelete\s+from\b/i);
 });
 
-test('inactive staff cannot use direct-self paths in CRM, attendance, targets, messages, or leave', () => {
+test('inactive staff cannot use direct-self paths in CRM, projects, attendance, targets, messages, or leave', () => {
   const activeRoleGuard = /public\.current_role\(\)\s+is\s+not\s+null|public\.current_role\(\)\s+in\s*\(/i;
   const guardedPolicies = [
-    'crm_records_read_scope','crm_records_insert_scope','crm_records_update_scope','crm_records_delete_scope',
+    'crm_records_read_scope','crm_records_insert_scope','crm_records_update_scope','crm_records_delete_scope','projects_read',
     'attendance_read_scope','attendance_insert_self','attendance_update_scope',
     'targets_read_scope','targets_insert_scope','targets_update_scope','targets_delete_admin',
     'messages_read','messages_insert',
