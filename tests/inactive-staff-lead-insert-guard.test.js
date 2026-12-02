@@ -15,14 +15,14 @@ function policyBlock(source, name) {
 
 test('inactive staff cannot create a lead through direct self-assignment', () => {
   const policy = policyBlock(guard, 'leads_insert_self');
-  assert.match(policy, /public\\.current_role\\(\\)\\s+is\\s+not\\s+null/i);
-  assert.match(policy, /created_by=auth\\.uid\\(\\)/i);
-  assert.match(policy, /assigned_to=auth\\.uid\\(\\)/i);
-  assert.doesNotMatch(guard, /\\b(?:drop|truncate)\\s+table\\b|\\bdelete\\s+from\\b/i);
+  assert.match(policy, /public\.current_role\(\)\s+is\s+not\s+null/i);
+  assert.match(policy, /created_by=auth\.uid\(\)/i);
+  assert.match(policy, /assigned_to=auth\.uid\(\)/i);
+  assert.doesNotMatch(guard, /\b(?:drop|truncate)\s+table\b|\bdelete\s+from\b/i);
 });
 
 test('inactive staff cannot use direct-self paths in CRM, projects, attendance, targets, messages, or leave', () => {
-  const activeRoleGuard = /public\\.current_role\\(\\)\\s+is\\s+not\\s+null|public\\.current_role\\(\\)\\s+in\\s*\\(/i;
+  const activeRoleGuard = /public\.current_role\(\)\s+is\s+not\s+null|public\.current_role\(\)\s+in\s*\(/i;
   const guardedPolicies = [
     'crm_records_read_scope','crm_records_insert_scope','crm_records_update_scope','crm_records_delete_scope','projects_read',
     'attendance_read_scope','attendance_insert_self','attendance_update_scope',
@@ -32,20 +32,20 @@ test('inactive staff cannot use direct-self paths in CRM, projects, attendance, 
   ];
   for (const name of guardedPolicies) {
     const block = policyBlock(extended, name);
-    if (name === 'targets_delete_admin') assert.match(block, /public\\.is_admin\\(\\)/i);
+    if (name === 'targets_delete_admin') assert.match(block, /public\.is_admin\(\)/i);
     else assert.match(block, activeRoleGuard, 'active-role guard missing from ' + name);
   }
 });
 
 test('lead, profile, and team access helpers fail closed when current role is null', () => {
-  const profileHelper = guard.match(/create or replace function public\\.can_access_profile[\\s\\S]*?\\$\\$;/i);
-  const leadHelper = guard.match(/create or replace function public\\.can_access_lead[\\s\\S]*?\\$\\$;/i);
-  const teamHelper = guard.match(/create or replace function public\\.is_in_my_team[\\s\\S]*?\\$\\$;/i);
+  const profileHelper = guard.match(/create or replace function public\.can_access_profile[\s\S]*?\$\$;/i);
+  const leadHelper = guard.match(/create or replace function public\.can_access_lead[\s\S]*?\$\$;/i);
+  const teamHelper = guard.match(/create or replace function public\.is_in_my_team[\s\S]*?\$\$;/i);
   assert.ok(profileHelper && leadHelper && teamHelper, 'guard migration must recreate all access helpers');
-  assert.match(profileHelper[0], /public\\.current_role\\(\\)\\s+is\\s+not\\s+null/i);
-  assert.match(leadHelper[0], /public\\.current_role\\(\\)\\s+is\\s+not\\s+null/i);
-  assert.match(teamHelper[0], /where\\s+public\\.current_role\\(\\)\\s+in\\s*\\(\\s*'admin'\\s*,\\s*'manager'\\s*,\\s*'team_leader'\\s*\\)/i);
-  assert.match(teamHelper[0], /select\\s+public\\.current_role\\(\\)\\s+in\\s*\\(\\s*'admin'\\s*,\\s*'manager'\\s*,\\s*'team_leader'\\s*\\)\\s+and\\s+exists/i);
+  assert.match(profileHelper[0], /public\.current_role\(\)\s+is\s+not\s+null/i);
+  assert.match(leadHelper[0], /public\.current_role\(\)\s+is\s+not\s+null/i);
+  assert.match(teamHelper[0], /where\s+public\.current_role\(\)\s+in\s*\(\s*'admin'\s*,\s*'manager'\s*,\s*'team_leader'\s*\)/i);
+  assert.match(teamHelper[0], /select\s+public\.current_role\(\)\s+in\s*\(\s*'admin'\s*,\s*'manager'\s*,\s*'team_leader'\s*\)\s+and\s+exists/i);
 });
 
 test('Inactive Staff guard workflow uses Node 24-compatible actions and disables package cache',()=> {
