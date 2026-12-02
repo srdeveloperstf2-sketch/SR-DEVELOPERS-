@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - security/public-table-privilege-hardening-20261128
+      - chore-explicit-esm-package-20261201
   pull_request:
     branches: [main]
     paths:
