@@ -36,10 +36,10 @@ test('FCM workflow uses pinned CLI and deploys only the reviewed functions', () 
 
 test('FCM deploy and regression workflows use Node 24-compatible actions', () => {
   assert.ok(workflow.includes('actions/checkout@v5'));
-  assert.ok(workflow.includes('actions/setup-node@v5'));
   assert.ok(!workflow.includes('actions/checkout@v4'));
   assert.ok(!workflow.includes('actions/setup-node@v4'));
-  assert.ok(workflow.includes('package-manager-cache: false'));
+  assert.ok(!workflow.includes('actions/setup-node@v5'));
+  assert.ok(workflow.includes('supabase/setup-cli@v1'));
   const regression = fs.readFileSync(new URL('../.github/workflows/fcm-deploy-safety-regression.yml', import.meta.url), 'utf8');
   assert.ok(regression.includes('actions/checkout@v5'));
   assert.ok(regression.includes('actions/setup-node@v5'));
