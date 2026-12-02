@@ -380,3 +380,24 @@ test('bulk staff reset decommission workflow is manual-only, production-gated an
   const deployments = retireWorkflow.split('\n').map(line => line.trim()).filter(line => line.startsWith('supabase functions deploy '));
   assert.deepEqual(deployments, ['supabase functions deploy admin-reset-all-staff-logins --project-ref amzqgvyslzvhcilawunc --yes']);
 });
+
+
+test('CRM record updates cannot reassign ownership outside the caller team', () => {
+  const start = hardening.indexOf('drop policy if exists crm_records_update_scope on public.crm_records;');
+  const end = hardening.indexOf('drop policy if exists crm_records_delete_scope on public.crm_records;', start);
+  assert.ok(start >= 0 && end > start, 'CRM record update policy block must exist');
+  const policy = hardening.slice(start, end);
+  assert.match(policy, /using \(public\.is_admin\(\) or created_by=auth\.uid\(\) or owner_id=auth\.uid\(\) or public\.is_in_my_team\(owner_id\)\)/);
+  assert.match(policy, /with check \(public\.is_admin\(\) or owner_id=auth\.uid\(\) or public\.is_in_my_team\(owner_id\)\)/);
+  assert.doesNotMatch(policy, /with check \([^;]*created_by=auth\.uid\(\)[^;]*or owner_id=auth\.uid\(\)/);
+});
+
+test('non-admin CRM updates cannot rewrite creator attribution', () => {
+  assert.match(hardening, /create or replace function public\.crm_records_guard_creator_change\(\)/i);
+  assert.match(hardening, /security invoker/i);
+  assert.match(hardening, /new\.created_by is distinct from old\.created_by/i);
+  assert.match(hardening, /not public\.is_admin\(\)/i);
+  assert.match(hardening, /auth\.role\(\) is distinct from 'service_role'/i);
+  assert.match(hardening, /revoke all on function public\.crm_records_guard_creator_change\(\) from public, anon, authenticated/i);
+  assert.match(hardening, /create trigger crm_records_guard_creator_change\s+before update of created_by on public\.crm_records/i);
+});
