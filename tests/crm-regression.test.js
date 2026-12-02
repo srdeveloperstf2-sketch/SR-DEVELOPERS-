@@ -368,14 +368,15 @@ test('anonymous API role cannot read/delete/update existing tables or receive fu
  
 test('bulk staff reset decommission workflow is manual-only, production-gated and single-function scoped', () => {
   const retireWorkflow = read('.github/workflows/decommission-bulk-staff-reset.yml');
-  const triggerBlock = retireWorkflow.split(/^permissions:/m)[0];
-  assert.match(triggerBlock, /^on:\\s*$/m);
-  assert.match(triggerBlock, /^\\s+workflow_dispatch:\\s*$/m);
-  assert.doesNotMatch(triggerBlock, /^\\s+(push|pull_request|schedule):\\s*$/m);
-  assert.match(retireWorkflow, /^\\s*environment:\\s*production\\s*$/m);
-  assert.match(retireWorkflow, /DISABLE_BULK_STAFF_RESET/);
-  assert.match(retireWorkflow, /SUPABASE_ACCESS_TOKEN/);
-  assert.match(retireWorkflow, /version:\\s*2\\.63\\.0/);
-  const deployments = retireWorkflow.match(/supabase functions deploy ([^\\s]+)/g) || [];
-  assert.deepEqual(deployments, ['supabase functions deploy admin-reset-all-staff-logins']);
+  const triggerBlock = retireWorkflow.split('permissions:')[0];
+  assert.ok(triggerBlock.includes('workflow_dispatch:'));
+  assert.equal(triggerBlock.includes('push:'), false);
+  assert.equal(triggerBlock.includes('pull_request:'), false);
+  assert.equal(triggerBlock.includes('schedule:'), false);
+  assert.ok(retireWorkflow.includes('environment: production'));
+  assert.ok(retireWorkflow.includes('DISABLE_BULK_STAFF_RESET'));
+  assert.ok(retireWorkflow.includes('SUPABASE_ACCESS_TOKEN'));
+  assert.ok(retireWorkflow.includes('version: 2.63.0'));
+  const deployments = retireWorkflow.split('\n').map(line => line.trim()).filter(line => line.startsWith('supabase functions deploy '));
+  assert.deepEqual(deployments, ['supabase functions deploy admin-reset-all-staff-logins --project-ref amzqgvyslzvhcilawunc --yes']);
 });
