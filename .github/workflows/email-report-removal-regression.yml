@@ -1,5 +1,7 @@
 name: Email report removal regression (safe)
 on:
+  push:
+    branches: [remove-outbound-email-report-system]
   pull_request:
     branches: [main]
 permissions:
