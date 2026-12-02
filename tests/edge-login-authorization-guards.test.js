@@ -46,11 +46,11 @@ test('staff login creation requires a valid caller and active Admin before creat
 
 test('staff login creation requires an active valid supervisor before inserting a staff profile', () => {
   const source = read('supabase/functions/create-staff-login/index.ts');
-  const supervisorLookup = source.indexOf('const { data: supervisor }');
-  const supervisorGuard = source.indexOf('if (!manager || !validSupervisor || manager.is_active !== true)', supervisorLookup);
-  const profileInsert = source.indexOf('.from("profiles").insert({', supervisorLookup);
+  const managerLookup = source.indexOf('.from("profiles").select("id,role,is_active,manager_id")');
+  const supervisorGuard = source.indexOf('if (!manager || !validSupervisor || manager.is_active !== true)', managerLookup);
+  const profileInsert = source.indexOf('.from("profiles").insert({', managerLookup);
 
-  assert.ok(supervisorLookup >= 0, 'manager or team-leader assignment must be validated');
-  assert.ok(supervisorGuard > supervisorLookup, 'supervisor must be active and have a valid reporting role');
+  assert.ok(managerLookup >= 0, 'manager or team-leader assignment must be validated');
+  assert.ok(supervisorGuard > managerLookup, 'supervisor must be active and have a valid reporting role');
   assert.ok(profileInsert > supervisorGuard, 'staff profile insertion must follow supervisor validation');
 });
