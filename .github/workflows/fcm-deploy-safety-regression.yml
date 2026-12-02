@@ -1,0 +1,32 @@
+name: FCM deployment safety regression
+on:
+  push:
+    branches:
+      - fix/fcm-deploy-confirmation-20261130
+    paths:
+      - '.github/workflows/supabase-fcm-deploy.yml'
+      - '.github/workflows/fcm-deploy-safety-regression.yml'
+      - 'tests/fcm-deploy-workflow-safety.test.js'
+  pull_request:
+    branches:
+      - fix/pin-fcm-deploy-cli-20261128
+    paths:
+      - '.github/workflows/supabase-fcm-deploy.yml'
+      - '.github/workflows/fcm-deploy-safety-regression.yml'
+      - 'tests/fcm-deploy-workflow-safety.test.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Test FCM deployment workflow safety
+        run: node --test tests/fcm-deploy-workflow-safety.test.js
