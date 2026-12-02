@@ -9,7 +9,7 @@ test('outbound CRM email report sender and scheduled workflows are removed', () 
     'supabase/functions/send-crm-report/index.ts',
   ];
   for (const path of removedPaths) {
-    assert.equal(fs.existsSync(path), false, \`outbound email-report component must remain removed: \${path}\`);
+    assert.equal(fs.existsSync(path), false, 'outbound email-report component must remain removed: ' + path);
   }
 });
 
