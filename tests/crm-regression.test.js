@@ -189,6 +189,10 @@ test('payment and broker commission amounts reject invalid, zero and negative va
   assert.equal(positiveMoneyAmount('250'),250);
   assert.match(app,/const amount=positiveMoneyAmount\(\$\('pAmount'\)\.value\);if\(amount===null\)/);
   assert.match(app,/const amount=positiveMoneyAmount\(\$\('payAmount'\)\.value\);if\(amount===null\)/);
+  assert.match(app,/db\.payments\.push\(\{id:crypto\.randomUUID\(\),booking:\$\('pBooking'\)\.value,amount,date:\$\('pDate'\)\.value/);
+  assert.match(app,/db\.partnerPayouts\.push\(\{id:crypto\.randomUUID\(\),partner:\$\('payPartner'\)\.value,booking:\$\('payBooking'\)\.value,amount,status:\$\('payStatus'\)\.value/);
+  assert.doesNotMatch(app,/db\.payments\.push\(\{[^}]*amount:\$\('pAmount'\)\.value/);
+  assert.doesNotMatch(app,/db\.partnerPayouts\.push\(\{[^}]*amount:\$\('payAmount'\)\.value/);
 });
 
 
