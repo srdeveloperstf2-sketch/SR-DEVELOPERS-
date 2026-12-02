@@ -1,0 +1,21 @@
+name: Email report removal regression (safe)
+on:
+  push:
+    branches: [remove-outbound-email-report-system]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify-removal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Verify outbound report components are removed
+        run: node --test tests/email-report-removal.test.js
