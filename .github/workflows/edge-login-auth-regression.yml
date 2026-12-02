@@ -1,0 +1,32 @@
+name: Edge login authorization regression
+on:
+  push:
+    branches:
+      - test/edge-login-authorization-guards-20261202
+    paths:
+      - 'tests/edge-login-authorization-guards.test.js'
+      - '.github/workflows/edge-login-auth-regression.yml'
+      - 'supabase/functions/login-with-employee-code/**'
+      - 'supabase/functions/create-staff-login/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/edge-login-authorization-guards.test.js'
+      - '.github/workflows/edge-login-auth-regression.yml'
+      - 'supabase/functions/login-with-employee-code/**'
+      - 'supabase/functions/create-staff-login/**'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Run Edge login authorization regression
+        run: node --test tests/edge-login-authorization-guards.test.js
