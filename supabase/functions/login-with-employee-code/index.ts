@@ -4,18 +4,18 @@ const origins = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://srdeveloperstf2-ske
   .split(",").map(v => v.trim()).filter(Boolean);
 
 function cors(req: Request) {
-  // This is a public employee-login endpoint; CORS is not an authentication boundary.
-  // Echo the requesting origin so Android WebView/Capacitor and hosted web clients
-  // can complete preflight. Credentials are never enabled; password + rate-limit
-  // checks remain enforced by the handler.
+  // CORS is not an authentication boundary. Only configured browser origins receive
+  // an Access-Control-Allow-Origin header; native clients without Origin can still
+  // call the endpoint, and every POST remains protected by login/rate-limit checks.
   const origin = req.headers.get("Origin") ?? "";
-  return {
+  const headers: Record<string, string> = {
     "Vary": "Origin",
-    "Access-Control-Allow-Origin": origin || "*",
     "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
   };
+  if (origin && origins.includes(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
 }
 function reply(req: Request, body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
