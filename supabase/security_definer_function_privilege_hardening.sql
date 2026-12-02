@@ -41,4 +41,15 @@ revoke execute on function public.sr_notify_new_lead_record() from public, anon,
 revoke execute on function public.sr_notify_new_signup_request() from public, anon, authenticated;
 revoke execute on function public.sr_notify_new_staff_profile() from public, anon, authenticated;
 
+-- Prevent newly-created public functions from inheriting broad API execute defaults.
+-- Global REVOKE is required because schema-local REVOKE cannot remove the built-in PUBLIC EXECUTE default.
+-- This affects functions created by these roles in every schema; explicitly grant intended access afterward.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA storage REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA graphql REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA graphql_public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+
 commit;

@@ -22,7 +22,7 @@
     window.dispatchEvent(new CustomEvent('sr-auth-ready',{detail:{user,profile}}));
     // Team profiles are loaded after cloud sync in verifySession.
   };
-  const showGate = () => { window.srCurrentProfile=null; login.hidden=false; appHeader.hidden=true; appMain.hidden=true; if(footer)footer.hidden=true; signOut.hidden=true; window.dispatchEvent(new CustomEvent('sr-auth-logout')); };
+  const showGate = (emitLogout=true) => { window.srCurrentProfile=null; login.hidden=false; appHeader.hidden=true; appMain.hidden=true; if(footer)footer.hidden=true; signOut.hidden=true; if(emitLogout)window.dispatchEvent(new CustomEvent('sr-auth-logout')); };
   showGate();
   if (!cfg.url || !cfg.publishableKey || !window.supabase) {
     setState('Supabase configuration missing. Admin से संपर्क करें।',true); return;
@@ -158,7 +158,7 @@
     if(verificationInFlight) return verificationInFlight;
     verificationInFlight=(async()=>{
     const {data,error}=await client.from('profiles').select('full_name,role,is_active,employee_code').eq('id',session.user.id).maybeSingle();
-    if(error || !data || !data.is_active){await client.auth.signOut();showGate();setState('इस User की सक्रिय कर्मचारी Profile नहीं मिली। Admin से संपर्क करें।',true);return}
+    if(error || !data || !data.is_active){window.dispatchEvent(new CustomEvent('sr-auth-logout',{detail:{accessToken:session?.access_token}}));await client.auth.signOut();showGate(false);setState('इस User की सक्रिय कर्मचारी Profile नहीं मिली। Admin से संपर्क करें।',true);return}
     try {
       if(typeof window.srCloudInit!=='function') throw new Error('Cloud sync module लोड नहीं हुआ। पेज refresh करें।');
       const sync=await window.srCloudInit(client,session.user,data);
@@ -407,5 +407,5 @@
     finally{btn.disabled=false;btn.textContent='Login करें';}
   });
 
-  signOut.addEventListener('click',async()=>{window.dispatchEvent(new CustomEvent('sr-auth-logout'));await client.auth.signOut();setState('आप Logout हो गए हैं।')});
+  signOut.addEventListener('click',async()=>{const {data}=await client.auth.getSession();window.dispatchEvent(new CustomEvent('sr-auth-logout',{detail:{accessToken:data?.session?.access_token}}));await client.auth.signOut();setState('आप Logout हो गए हैं।')});
 })();
