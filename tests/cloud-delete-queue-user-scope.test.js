@@ -66,6 +66,15 @@ test('pending cloud deletes are account-scoped and legacy queue is quarantined w
   assert.deepEqual(attempts, [{ userId: 'user-1', id: 'user1-pending', recordType: 'lead' }]);
   assert.deepEqual(JSON.parse(storage.getItem('srcrm_pending_cloud_deletes_v1_quarantine')), legacy);
   assert.equal(storage.getItem('srcrm_pending_cloud_deletes_v1'), null);
+
+  // Switching back to the original account must retry only that account's
+  // retained delete, then clear its queue after the simulated success.
+  await boot('user-1', storage, attempts);
+  assert.deepEqual(attempts, [
+    { userId: 'user-1', id: 'user1-pending', recordType: 'lead' },
+    { userId: 'user-1', id: 'user1-pending', recordType: 'lead' },
+  ]);
+  assert.deepEqual(JSON.parse(storage.getItem('srcrm_pending_cloud_deletes_v2:user-1')), []);
 });
 
 
