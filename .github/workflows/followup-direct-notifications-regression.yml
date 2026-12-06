@@ -1,0 +1,26 @@
+name: Direct follow-up notification regression
+on:
+  push:
+    branches: [fix/direct-followup-notifications-20261206]
+    paths:
+      - 'supabase/followup_direct_notifications_migration.sql'
+      - 'tests/followup-direct-notifications.test.js'
+      - '.github/workflows/followup-direct-notifications-regression.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/followup_direct_notifications_migration.sql'
+      - 'tests/followup-direct-notifications.test.js'
+      - '.github/workflows/followup-direct-notifications-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node --test tests/followup-direct-notifications.test.js
