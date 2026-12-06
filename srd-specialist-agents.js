@@ -4,7 +4,7 @@
   const $=id=>document.getElementById(id);
   let profile=null;
   const isAdmin=p=>String(p?.role||'').trim().toLowerCase()==='admin';
-  const safeDb=()=>profile&&isAdmin(profile)&&window.srCloudReady&&window.srDb?window.srDb:null;
+  const safeDb=()=>profile&&isAdmin(profile)&&window.srCloudReady&&window.srCloudFullyHydrated&&window.srDb?window.srDb:null;
   const arr=(db,key)=>Array.isArray(db?.[key])?db[key]:[];
   const today=()=>new Date().toISOString().slice(0,10);
   const dueSummary=db=>{
@@ -20,7 +20,7 @@
     return{pending,overdue,today:todayCount,unlinked,leadCount:leads.size,visits:arr(db,'visits').length,bookings:arr(db,'bookings').length};
   };
   function sales(){
-    const db=safeDb();if(!db)return{ok:false,message:'Cloud Sync पूरा नहीं हुआ। कोई CRM डेटा नहीं पढ़ा गया।'};
+    const db=safeDb();if(!db)return{ok:false,message:'Cloud Sync का पूरा data load अभी बाकी है। कोई CRM डेटा नहीं पढ़ा गया।'};
     const x=dueSummary(db);
     const summary=['SRD Sales Agent — सुरक्षित सारांश','कुल visible Leads: '+x.leadCount,'आज/पिछड़े pending follow-ups: '+x.pending,'Overdue follow-ups: '+x.overdue,'आज के follow-ups: '+x.today,'Site Visits रिकॉर्ड: '+x.visits,'Bookings रिकॉर्ड: '+x.bookings,'अधूरे/बिना Lead वाले follow-ups: '+x.unlinked,'','यह केवल logged-in Admin को RLS-filtered CRM cache से aggregate counts दिखाता है। कोई ग्राहक नाम/फोन प्रदर्शित नहीं होता।'].join('\n');
     const out=$('srdSalesOutput');if(out)out.textContent=summary;
@@ -48,6 +48,7 @@
     window.addEventListener('sr-auth-ready',e=>{profile=e.detail?.profile||window.srCurrentProfile;render();});
     window.addEventListener('sr-auth-logout',()=>{profile=null;render();});
     window.addEventListener('sr-cloud-ready',()=>{if(profile&&isAdmin(profile))render();});
+    window.addEventListener('sr-cloud-background-complete',()=>{if(profile&&isAdmin(profile))render();});
     if(window.srCurrentProfile){profile=window.srCurrentProfile;render();}
   }
   window.srSpecialistAgents=Object.freeze({sales,marketing});
