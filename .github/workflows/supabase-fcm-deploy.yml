@@ -28,6 +28,6 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          npx --yes supabase@latest login --token "$SUPABASE_ACCESS_TOKEN"
-          npx --yes supabase@latest functions deploy register-push-device --project-ref amzqgvyslzvhcilawunc
-          npx --yes supabase@latest functions deploy deliver-crm-push --project-ref amzqgvyslzvhcilawunc
+          npx --yes supabase@2.63.0 login --token "$SUPABASE_ACCESS_TOKEN"
+          npx --yes supabase@2.63.0 functions deploy register-push-device --project-ref amzqgvyslzvhcilawunc
+          npx --yes supabase@2.63.0 functions deploy deliver-crm-push --project-ref amzqgvyslzvhcilawunc
