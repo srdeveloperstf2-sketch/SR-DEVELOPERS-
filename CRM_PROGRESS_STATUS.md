@@ -96,3 +96,14 @@ The web deployment and debug APK build are successful. The application is NOT ye
 - Latest Supabase Edge deployment #5: **FAIL / external credential blocker**. Supabase CLI login step succeeded, but function listing returned HTTP 401 `Invalid access token` repeatedly; deployment did not proceed.
 - No live database, account, or customer records changed during this review.
 - Live RLS/schema/backup, Edge Function deployment, cron/Vault, FCM delivery on a real Android device, and signed keystore verification remain not certified.
+
+
+## Scope decision — 6 December 2026
+- Owner decision: defer the separate AI automation expansion and any paid AI/API, marketing automation, agent, or subscription-based integrations until a later phase.
+- No paid service, API usage, subscription, or new vendor commitment is authorized by this scope.
+- Current priority remains completion and production verification of the existing CRM. Preserve the current Admin account, staff accounts, leads, bookings, payments, and existing records; do not reset or rebuild the application.
+- Continue only core CRM stabilization, security review, Supabase deployment, existing Firebase/FCM notification setup, email-report repair, real-device acceptance tests, and signed Android release prerequisites.
+- Reuse existing free capabilities where feasible. Any optional free enhancement must not delay the production CRM work or require new paid usage.
+- Latest follow-up from the 6 December review: scheduled email report workflow #42 failed because Resend rejected the sender domain `gmail.com` as unverified. This needs an authorized company-owned sending domain to be verified; do not substitute a paid email provider without approval.
+- Previously recorded external blockers remain: missing GitHub Actions secret `GOOGLE_SERVICES_JSON_BASE64` for signed Android release and Supabase deployment authorization returning HTTP 401 `Invalid access token`. Live database backup/schema, Edge Function deployment, real-device FCM delivery, and signed APK installation are not certified.
+- The separate AI automation roadmap was removed from its unmerged planning branch and is not part of the active release scope.
