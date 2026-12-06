@@ -31,3 +31,12 @@ test('OpenAI provider call is isolated to the server Responses endpoint', () => 
   assert.match(source, /AbortController/);
   assert.match(source, /No CRM write or tool execution/);
 });
+
+test('Master AI UI calls only the protected OpenAI Edge Function', () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  const master = fs.readFileSync('srd-master-agent.js', 'utf8');
+  assert.match(html, /id="srdOpenAiPrompt"/);
+  assert.match(html, /id="srdOpenAiRun"/);
+  assert.match(master, /functions\.invoke\('srd-openai-assistant'/);
+  assert.doesNotMatch(master, /OPENAI_API_KEY|api\.openai\.com/);
+});
