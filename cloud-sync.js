@@ -50,9 +50,30 @@
       throw err;
     }
   }
-  const DELETE_QUEUE_KEY='srcrm_pending_cloud_deletes_v1';
-  function readDeleteQueue(){try{return JSON.parse(localStorage.getItem(DELETE_QUEUE_KEY)||'[]')}catch(_){return []}}
-  function writeDeleteQueue(items){localStorage.setItem(DELETE_QUEUE_KEY,JSON.stringify(items))}
+  const DELETE_QUEUE_KEY='srcrm_pending_cloud_deletes_v2';
+  const LEGACY_DELETE_QUEUE_KEY='srcrm_pending_cloud_deletes_v1';
+  function deleteQueueKey(){return user?.id?DELETE_QUEUE_KEY+':'+user.id:null}
+  function readDeleteQueue(){
+    const key=deleteQueueKey();if(!key)return [];
+    try{const items=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(items)?items.filter(x=>x&&x.userId===user.id&&types[x.key]&&x.id):[]}catch(_){return []}
+  }
+  function writeDeleteQueue(items){
+    const key=deleteQueueKey();if(!key)return;
+    const scoped=Array.isArray(items)?items.filter(x=>x&&x.userId===user.id&&types[x.key]&&x.id):[];
+    localStorage.setItem(key,JSON.stringify(scoped));
+  }
+  function quarantineLegacyDeleteQueue(){
+    try{
+      const legacy=localStorage.getItem(LEGACY_DELETE_QUEUE_KEY);if(legacy===null)return;
+      const quarantineKey=LEGACY_DELETE_QUEUE_KEY+'_quarantine';
+      const existing=localStorage.getItem(quarantineKey);
+      const oldItems=JSON.parse(existing||'[]'),legacyItems=JSON.parse(legacy);
+      if(!Array.isArray(oldItems)||!Array.isArray(legacyItems))throw new Error('Legacy delete queue is not an array');
+      localStorage.setItem(quarantineKey,JSON.stringify([...oldItems,...legacyItems]));
+      localStorage.removeItem(LEGACY_DELETE_QUEUE_KEY);
+      if(legacyItems.length)console.warn('Legacy CRM cloud-delete queue quarantined; unscoped items were not replayed.');
+    }catch(error){console.warn('Legacy CRM cloud-delete queue preserved without replay:',error?.message||String(error));}
+  }
   async function flushDeletes(){
     if(!ready||!client||!user)return;
     const pending=readDeleteQueue();
@@ -69,9 +90,9 @@
     window.dispatchEvent(new CustomEvent('sr-cloud-delete-complete',{detail:{deleted:pending.length}}));
   }
   async function deleteRecord(key,id){
-    if(!types[key]||!id)return;
+    if(!types[key]||!id||!user?.id)return;
     const pending=readDeleteQueue();
-    if(!pending.some(x=>x.key===key&&x.id===id)){pending.push({key,id});writeDeleteQueue(pending);}
+    if(!pending.some(x=>x.key===key&&x.id===id&&x.userId===user.id)){pending.push({key,id,userId:user.id});writeDeleteQueue(pending);}
     if(!ready||!client||!user)return {queued:true};
     const task=queue.catch(()=>{}).then(flushDeletes);
     queue=task;
@@ -169,6 +190,7 @@
     }
     db._restrictedCache=[...restored,...nextRestricted];
     safeCacheSave(db);
+    quarantineLegacyDeleteQueue();
     window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;ready=true;window.srCloudReady=true;
     try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes will retry:',err.message)}
     const loadedCount=data.length;
