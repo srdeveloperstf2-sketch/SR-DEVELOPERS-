@@ -1,5 +1,5 @@
 -- S.R. Developers CRM FCM scheduler setup (run manually in Supabase SQL Editor)
--- PRECONDITION: set Edge Function secrets FCMS_SERVICE_ACCOUNT_JSON, PUSH_DISPATCH_SECRET.
+-- PRECONDITION: set Edge Function secrets FCM_SERVICE_ACCOUNT_JSON, PUSH_DISPATCH_SECRET.
 -- Keep the same long random PUSH_DISPATCH_SECRET in Edge Function secrets and Vault below.
 -- Create these Vault entries once; never paste the Firebase service-account JSON into SQL:
 -- select vault.create_secret('https://amzqgvyslzvhcilawunc.supabase.co','crm_project_url');
