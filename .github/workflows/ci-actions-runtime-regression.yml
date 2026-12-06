@@ -1,0 +1,39 @@
+name: Actions runtime regression
+on:
+  push:
+    branches:
+      - ci/actions-node24-modernization-20261201
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - 'tests/**'
+      - '*.js'
+      - 'supabase/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Validate CRM JavaScript syntax
+        run: |
+          node --check app.js
+          node --check emi.js
+          node --check cloud-sync.js
+          node --check auth.js
+          node --check staff-control.js
+          node --check notifications.js
+          node --check partner-admin.js
+          node --check crm-insights.js
+          node --check push-client.js
+      - name: Run CRM regression tests
+        run: node --test tests/*.test.js
