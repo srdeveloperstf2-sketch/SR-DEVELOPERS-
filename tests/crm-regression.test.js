@@ -248,5 +248,5 @@ test('Master AI and specialist agents wait for complete paginated cloud hydratio
   assert.match(cloud, /window\.srCloudFullyHydrated=false/);
   assert.match(cloud, /window\.srCloudFullyHydrated=true/);
   assert.match(master, /window\.srCloudFullyHydrated/);
-  assert.match(specialists, /window\\.srCloudFullyHydrated/);
+  assert.match(specialists, /window\.srCloudFullyHydrated/);
 });
