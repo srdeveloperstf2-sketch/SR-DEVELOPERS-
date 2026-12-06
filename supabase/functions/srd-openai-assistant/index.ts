@@ -81,6 +81,31 @@ Deno.serve(async (req: Request) => {
             }),
           },
         );
+      } else if (provider === "claude") {
+        // Claude API is paid. A separate server-side opt-in keeps it disabled by default.
+        if (Deno.env.get("CLAUDE_API_ENABLED") !== "true") {
+          return json({ error: "Claude API is disabled. No external request was made." }, 503, origin);
+        }
+        const allowedClaudeModels = ["claude-haiku-5-5", "claude-sonnet-5-5"];
+        if (!allowedClaudeModels.includes(model)) {
+          return json({ error: "Claude model is not on the configured allowlist" }, 400, origin);
+        }
+        const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
+        if (!apiKey) return json({ error: "ANTHROPIC_API_KEY is not configured" }, 503, origin);
+        providerResponse = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST", signal: controller.signal,
+          headers: {
+            "x-api-key": apiKey,
+            "anthropic-version": "2026-10-21",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: 1200,
+            system: systemInstruction,
+            messages: [{ role: "user", content: body.prompt.trim() }],
+          }),
+        });
       } else if (provider === "openrouter") {
         // openrouter/free dynamically selects a free model; explicit model IDs must end in :free.
         if (model !== "openrouter/free" && !model.endsWith(":free")) {
@@ -115,13 +140,19 @@ Deno.serve(async (req: Request) => {
     if (provider === "gemini") {
       output = (result.candidates?.[0]?.content?.parts ?? [])
         .map((part: { text?: string }) => part.text ?? "").join("");
+    } else if (provider === "claude") {
+      output = (result.content ?? [])
+        .filter((part: { type?: string }) => part.type === "text")
+        .map((part: { text?: string }) => part.text ?? "").join("");
     } else {
       output = result.choices?.[0]?.message?.content ?? "";
     }
     return json({
       ok: true, provider, model, output,
       usage: result.usage ?? result.usageMetadata ?? null,
-      note: "Text response only. No CRM write or tool execution is available in this phase. Free-tier limits and provider data policies apply.",
+      note: provider === "claude"
+        ? "Text response only. No CRM write or tool execution is available. Claude API usage is billable; monitor Anthropic Console usage."
+        : "Text response only. No CRM write or tool execution is available in this phase. Free-tier limits and provider data policies apply.",
     }, 200, origin);
   } catch (error) {
     const message = error instanceof Error && error.name === "AbortError"
