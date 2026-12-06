@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const workflow = fs.readFileSync(new URL('../.github/workflows/deploy-all-edge-functions.yml', import.meta.url), 'utf8');
+const triggerBlock = workflow.split(/^permissions:/m)[0];
+
+test('Edge Function deploy workflow is manual-only (no push or PR trigger)', () => {
+  assert.match(triggerBlock, /^on:\s*$/m);
+  assert.match(triggerBlock, /^\s+workflow_dispatch:\s*$/m);
+  assert.doesNotMatch(triggerBlock, /^\s+push:\s*$/m);
+  assert.doesNotMatch(triggerBlock, /^\s+pull_request:\s*$/m);
+});
+
+test('manual deployment requires an explicit typed confirmation', () => {
+  assert.match(triggerBlock, /inputs:\s*\n\s+confirmation:/);
+  assert.match(triggerBlock, /required:\s*true/);
+  assert.match(triggerBlock, /type:\s*string/);
+  assert.match(workflow, /DEPLOY_CONFIRMATION:\s*\$\{\{\s*inputs\.confirmation\s*\}\}/);
+  assert.match(workflow, /DEPLOY_REVIEWED_EDGE_FUNCTIONS/);
+});
+
+test('deployment keeps the CLI pinned and credential validation fail-closed', () => {
+  assert.match(workflow, /supabase\/setup-cli@v1/);
+  assert.match(workflow, /version:\s*2\.63\.0/);
+  assert.match(workflow, /SUPABASE_ACCESS_TOKEN:\s*\$\{\{\s*secrets\.SUPABASE_ACCESS_TOKEN\s*\}\}/);
+  assert.match(workflow, /supabase login --token "\$SUPABASE_ACCESS_TOKEN"/);
+  assert.match(workflow, /supabase functions deploy "\$fn" --project-ref "\$PROJECT_REF" --yes/);
+});
+
+test('deployment safety regression workflow uses Node 24-compatible action majors', () => {
+  const regression = fs.readFileSync(new URL('../.github/workflows/edge-deploy-workflow-safety-regression.yml', import.meta.url), 'utf8');
+  assert.match(regression, /actions\/checkout@v5/);
+  assert.match(regression, /actions\/setup-node@v5/);
+  assert.doesNotMatch(regression, /actions\/checkout@v4/);
+  assert.doesNotMatch(regression, /actions\/setup-node@v4/);
+});

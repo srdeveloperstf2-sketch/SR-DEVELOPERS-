@@ -1,0 +1,30 @@
+name: Edge deployment safety regression
+on:
+  push:
+    branches:
+      - fix/manual-edge-deploy-confirmation-20261130
+    paths:
+      - '.github/workflows/deploy-all-edge-functions.yml'
+      - 'tests/edge-deploy-workflow-safety.test.js'
+      - '.github/workflows/edge-deploy-workflow-safety-regression.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-all-edge-functions.yml'
+      - 'tests/edge-deploy-workflow-safety.test.js'
+      - '.github/workflows/edge-deploy-workflow-safety-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Run deployment safety regression
+        run: node --test tests/edge-deploy-workflow-safety.test.js
