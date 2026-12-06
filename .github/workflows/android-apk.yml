@@ -31,7 +31,7 @@ on:
       - 'capacitor.config.ts'
       - 'capacitor.config.json'
       - '.github/workflows/android-apk.yml'
-    branches: [main]
+    branches: [main, feature/srd-master-agent-core]
 permissions:
   contents: read
 jobs:
