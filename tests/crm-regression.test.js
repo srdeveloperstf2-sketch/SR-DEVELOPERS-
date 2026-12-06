@@ -235,7 +235,7 @@ test('Local AI compatibility check is opt-in and never downloads or calls a remo
   const html = read('index.html');
   assert.match(agent, /navigator\.gpu/);
   assert.match(agent, /requestAdapter/);
-  assert.match(agent, /Phone AI Compatibility/);
+  assert.match(agent, /checkLocalModelCapability/);
   assert.match(html, /id="srdAiModelCheck"/);
   assert.doesNotMatch(agent, /fetch\s*\(/);
 });
