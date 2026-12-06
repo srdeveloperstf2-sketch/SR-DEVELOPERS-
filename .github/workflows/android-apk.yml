@@ -7,6 +7,8 @@ on:
       - 'styles.css'
       - 'srd-master-agent.css'
       - 'srd-master-agent.js'
+      - 'srd-specialist-agents.css'
+      - 'srd-specialist-agents.js'
       - 'staff-control.css'
       - 'staff-control.js'
       - 'app.js'
@@ -68,6 +70,7 @@ jobs:
           node --check crm-insights.js
           node --check push-client.js
           node --check srd-master-agent.js
+          node --check srd-specialist-agents.js
       - name: Run CRM security/notification regression tests
         run: node --test tests/*.test.js
       - name: Install dependencies
@@ -75,7 +78,7 @@ jobs:
       - name: Prepare web assets
         run: |
           mkdir -p www
-          cp index.html partner.html styles.css srd-master-agent.css srd-master-agent.js staff-control.css staff-control.js app.js emi.js auth.js notifications.js push-client.js crm-insights.js partner.js partner-admin.js cloud-sync.js manifest.webmanifest icon.svg sw.js www/
+          cp index.html partner.html styles.css srd-master-agent.css srd-master-agent.js srd-specialist-agents.css srd-specialist-agents.js staff-control.css staff-control.js app.js emi.js auth.js notifications.js push-client.js crm-insights.js partner.js partner-admin.js cloud-sync.js manifest.webmanifest icon.svg sw.js www/
           echo 'window.SR_FCM_CONFIGURED=false;' > www/fcm-config-status.js
           mkdir -p www/assets www/supabase
           cp assets/sr-developers-logo.svg www/assets/
