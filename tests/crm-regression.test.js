@@ -214,6 +214,7 @@ test('Sales and Marketing agents require ready cloud data and do not call extern
   assert.match(specialists, /function sales\(/);
   assert.match(specialists, /function marketing\(/);
   assert.match(specialists, /window\.srCloudReady&&window\.srDb/);
+  assert.match(specialists, /profile&&isAdmin\(profile\)&&window\.srCloudReady/);
   assert.match(specialists, /overdue/);
   assert.match(specialists, /Project-wise visible lead counts/);
   assert.doesNotMatch(specialists, /fetch\s*\(/);
