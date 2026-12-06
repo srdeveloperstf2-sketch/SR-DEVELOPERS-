@@ -173,3 +173,30 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
 });
+
+
+test('SRD Master Agent remains Admin-only and listens for authenticated session readiness', () => {
+  const html = read('index.html');
+  const agent = read('srd-master-agent.js');
+  assert.match(html, /data-tab="master-ai" class="admin-only" hidden/);
+  assert.match(html, /id="master-ai" class="view admin-only" hidden/);
+  assert.match(html, /srd-master-agent\.js/);
+  assert.match(agent, /sr-auth-ready/);
+  assert.match(agent, /sr-auth-logout/);
+  assert.match(agent, /role\|\|''\)\.trim\(\)\.toLowerCase\(\)==='admin'/);
+});
+
+test('SRD Master Agent Phase 1 is local-only, read-only, and has no external execution calls', () => {
+  const agent = read('srd-master-agent.js');
+  assert.match(agent, /srd_master_agent_tasks_v1/);
+  assert.match(agent, /Read-only CRM Snapshot/);
+  assert.doesNotMatch(agent, /fetch\s*\(/);
+  assert.doesNotMatch(agent, /\.from\s*\(/);
+  assert.doesNotMatch(agent, /\.update\s*\(/);
+  assert.doesNotMatch(agent, /\.delete\s*\(/);
+});
+
+test('Android build validates and packages the SRD Master Agent assets', () => {
+  assert.match(workflow, /node --check srd-master-agent\.js/);
+  assert.match(workflow, /srd-master-agent\.css srd-master-agent\.js/);
+});
