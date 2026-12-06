@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
           method: "POST", signal: controller.signal,
           headers: {
             "x-api-key": apiKey,
-            "anthropic-version": "2026-10-21",
+            "anthropic-version": "2023-06-01",
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
@@ -165,7 +165,7 @@ Deno.serve(async (req: Request) => {
         .filter((part: { type?: string }) => part.type === "text")
         .map((part: { text?: string }) => part.text ?? "").join("");
     } else {
-      output = result.choices?.[0]?.message?.content ?? "";
+      output = provider === "openai"\n        ? (result.output_text ?? (result.output ?? []).flatMap((item: { content?: Array<{ text?: string }> }) => item.content ?? []).map((part: { text?: string }) => part.text ?? "").join(""))\n        : (result.choices?.[0]?.message?.content ?? "");
     }
     return json({
       ok: true, provider, model, output,
