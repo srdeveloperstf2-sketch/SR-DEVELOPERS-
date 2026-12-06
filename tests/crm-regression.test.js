@@ -213,7 +213,7 @@ test('Sales and Marketing agents require ready cloud data and do not call extern
   const specialists = read('srd-specialist-agents.js');
   assert.match(specialists, /function sales\(/);
   assert.match(specialists, /function marketing\(/);
-  assert.match(specialists, /window\.srCloudReady&&window\.srDb/);
+  assert.match(specialists, /window\.srCloudReady&&window\.srCloudFullyHydrated&&window\.srDb/);
   assert.match(specialists, /profile&&isAdmin\(profile\)&&window\.srCloudReady/);
   assert.match(specialists, /overdue/);
   assert.match(specialists, /Project-wise visible lead counts/);
@@ -246,7 +246,7 @@ test('Master AI and specialist agents wait for complete paginated cloud hydratio
   const master = read('srd-master-agent.js');
   const specialists = read('srd-specialist-agents.js');
   assert.match(cloud, /window\.srCloudFullyHydrated=false/);
-  assert.match(cloud, /window\\.srCloudFullyHydrated=true/);
-  assert.match(master, /window\\.srCloudFullyHydrated/);
+  assert.match(cloud, /window\.srCloudFullyHydrated=true/);
+  assert.match(master, /window\.srCloudFullyHydrated/);
   assert.match(specialists, /window\\.srCloudFullyHydrated/);
 });
