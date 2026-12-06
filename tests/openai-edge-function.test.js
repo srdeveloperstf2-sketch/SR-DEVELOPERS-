@@ -63,8 +63,8 @@ test('OpenAI provider is separately disabled by default and uses a server-side k
   assert.match(source, /provider === "openai"/);
   assert.match(source, /OPENAI_API_ENABLED.*!== "true"/);
   assert.match(source, /OPENAI_API_KEY/);
-  assert.match(source, /api\\.openai\\.com\\/v1\\/responses/);
-  assert.match(source, /gpt-4\\.1-mini/);
+  assert.match(source, /api\.openai\.com\/v1\/responses/);
+  assert.match(source, /gpt-4\.1-mini/);
   assert.match(source, /OpenAI API usage is billable/);
-  assert.doesNotMatch(source, /OPENAI_API_KEY.*index\\.html/);
+  assert.doesNotMatch(source, /OPENAI_API_KEY.*index\.html/);
 });
