@@ -46,3 +46,15 @@ test('Master AI UI calls only the protected Edge Function', () => {
   assert.match(master, /functions\.invoke\('srd-openai-assistant'/);
   assert.doesNotMatch(master, /GEMINI_API_KEY|OPENROUTER_API_KEY|generativelanguage\.googleapis\.com/);
 });
+
+
+test('Claude provider is separately disabled by default and uses a server-side key', () => {
+  assert.match(source, /provider === "claude"/);
+  assert.match(source, /CLAUDE_API_ENABLED.*!== "true"/);
+  assert.match(source, /ANTHROPIC_API_KEY/);
+  assert.match(source, /api\.anthropic\.com\/v1\/messages/);
+  assert.match(source, /claude-haiku-5-5/);
+  assert.match(source, /claude-sonnet-5-5/);
+  assert.match(source, /Claude API usage is billable/);
+  assert.doesNotMatch(source, /ANTHROPIC_API_KEY.*index\.html/);
+});
