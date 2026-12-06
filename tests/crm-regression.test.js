@@ -227,3 +227,14 @@ test('Android workflow and PWA cache include both specialist agents', () => {
   assert.match(read('index.html'), /id="srdSalesRun"/);
   assert.match(read('index.html'), /id="srdMarketingRun"/);
 });
+
+
+test('Local AI compatibility check is opt-in and never downloads or calls a remote model', () => {
+  const agent = read('srd-master-agent.js');
+  const html = read('index.html');
+  assert.match(agent, /navigator\.gpu/);
+  assert.match(agent, /requestAdapter/);
+  assert.match(agent, /Phone AI Compatibility/);
+  assert.match(html, /id="srdAiModelCheck"/);
+  assert.doesNotMatch(agent, /fetch\s*\(/);
+});
