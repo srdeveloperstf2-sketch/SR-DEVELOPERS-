@@ -81,6 +81,26 @@ Deno.serve(async (req: Request) => {
             }),
           },
         );
+      } else if (provider === "openai") {
+        // OpenAI API is separately billable; fail closed unless explicitly enabled.
+        if (Deno.env.get("OPENAI_API_ENABLED") !== "true") {
+          return json({ error: "OpenAI API is disabled. No external request was made." }, 503, origin);
+        }
+        if (model !== "gpt-4.1-mini") {
+          return json({ error: "OpenAI model is not on the configured allowlist" }, 400, origin);
+        }
+        const apiKey = Deno.env.get("OPENAI_API_KEY");
+        if (!apiKey) return json({ error: "OPENAI_API_KEY is not configured" }, 503, origin);
+        providerResponse = await fetch("https://api.openai.com/v1/responses", {
+          method: "POST", signal: controller.signal,
+          headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            instructions: systemInstruction,
+            input: body.prompt.trim(),
+            max_output_tokens: 1200,
+          }),
+        });
       } else if (provider === "claude") {
         // Claude API is paid. A separate server-side opt-in keeps it disabled by default.
         if (Deno.env.get("CLAUDE_API_ENABLED") !== "true") {
