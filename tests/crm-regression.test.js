@@ -153,7 +153,7 @@ test('auth emits readiness once and native app skips service-worker registration
   const html = read('index.html');
   assert.equal((authCode.match(/sr-auth-ready/g)||[]).length, 2); // one in showApp; one comment only
   assert.match(html, /!window\.Capacitor\?\.isNativePlatform\?\./);
-  assert.match(read('sw.js'), /sr-crm-v46/);
+  assert.match(read('sw.js'), /sr-crm-v48/);
 });
 
 test('security-definer privilege hardening migration restricts public RPC and preserves authenticated helpers', () => {
@@ -172,4 +172,81 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storage:window\.localStorage/);
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
+});
+
+
+test('SRD Master Agent remains Admin-only and listens for authenticated session readiness', () => {
+  const html = read('index.html');
+  const agent = read('srd-master-agent.js');
+  assert.match(html, /data-tab="master-ai" class="admin-only" hidden/);
+  assert.match(html, /id="master-ai" class="view admin-only" hidden/);
+  assert.match(html, /srd-master-agent\.js/);
+  assert.match(agent, /sr-auth-ready/);
+  assert.match(agent, /sr-auth-logout/);
+  assert.match(agent, /role\|\|''\)\.trim\(\)\.toLowerCase\(\)==='admin'/);
+});
+
+test('SRD Master Agent Phase 1 is local-only, read-only, and has no external execution calls', () => {
+  const agent = read('srd-master-agent.js');
+  assert.match(agent, /srd_master_agent_tasks_v1/);
+  assert.match(agent, /Read-only CRM Snapshot/);
+  assert.doesNotMatch(agent, /fetch\s*\(/);
+  assert.doesNotMatch(agent, /\.from\s*\(/);
+  assert.doesNotMatch(agent, /\.update\s*\(/);
+  assert.doesNotMatch(agent, /\.delete\s*\(/);
+});
+
+test('Android build validates and packages the SRD Master Agent assets', () => {
+  assert.match(workflow, /node --check srd-master-agent\.js/);
+  assert.match(workflow, /srd-master-agent\.css srd-master-agent\.js/);
+});
+
+
+test('Master Agent reads only role-filtered cloud-hydrated CRM data', () => {
+  const agent = read('srd-master-agent.js');
+  assert.match(agent, /window\.srCloudReady/);
+  assert.match(agent, /window\.srDb/);
+  assert.doesNotMatch(agent, /JSON\.parse\(localStorage\.getItem\('srcrm_v11'/);
+});
+
+test('Sales and Marketing agents require ready cloud data and do not call external services', () => {
+  const specialists = read('srd-specialist-agents.js');
+  assert.match(specialists, /function sales\(/);
+  assert.match(specialists, /function marketing\(/);
+  assert.match(specialists, /window\.srCloudReady&&window\.srCloudFullyHydrated&&window\.srDb/);
+  assert.match(specialists, /profile&&isAdmin\(profile\)&&window\.srCloudReady/);
+  assert.match(specialists, /overdue/);
+  assert.match(specialists, /Project-wise visible lead counts/);
+  assert.doesNotMatch(specialists, /fetch\s*\(/);
+  assert.doesNotMatch(specialists, /\.from\s*\(/);
+});
+
+test('Android workflow and PWA cache include both specialist agents', () => {
+  assert.match(workflow, /node --check srd-specialist-agents\.js/);
+  assert.match(workflow, /srd-specialist-agents\.css srd-specialist-agents\.js/);
+  assert.match(read('sw.js'), /srd-specialist-agents\.js/);
+  assert.match(read('index.html'), /id="srdSalesRun"/);
+  assert.match(read('index.html'), /id="srdMarketingRun"/);
+});
+
+
+test('Local AI compatibility check is opt-in and never downloads or calls a remote model', () => {
+  const agent = read('srd-master-agent.js');
+  const html = read('index.html');
+  assert.match(agent, /navigator\.gpu/);
+  assert.match(agent, /requestAdapter/);
+  assert.match(agent, /checkLocalModelCapability/);
+  assert.match(html, /id="srdAiModelCheck"/);
+  assert.doesNotMatch(agent, /fetch\s*\(/);
+});
+
+
+test('Master AI and specialist agents wait for complete paginated cloud hydration', () => {
+  const cloud = read('cloud-sync.js');
+  const master = read('srd-master-agent.js');
+  const specialists = read('srd-specialist-agents.js');
+  assert.match(cloud, /window\.srCloudFullyHydrated=false/);
+  assert.match(cloud, /window\.srCloudFullyHydrated=true/);
+  assert.match(master, /window\.srCloudFullyHydrated/);
+  assert.match(specialists, /window\.srCloudFullyHydrated/);
 });

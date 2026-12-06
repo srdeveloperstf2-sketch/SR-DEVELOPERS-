@@ -14,3 +14,6 @@ verify_jwt = true
 
 [functions.deliver-crm-push]
 verify_jwt = false
+
+[functions.srd-openai-assistant]
+verify_jwt = true

@@ -1,0 +1,17 @@
+/* SRD Master AI — mobile-first, isolated styles */
+#master-ai .srd-ai-hero{padding:18px;border-radius:16px;background:linear-gradient(135deg,#103d2b,#167449);color:#fff;margin-bottom:14px}
+#master-ai .srd-ai-hero h2{margin:0 0 6px;font-size:22px}
+#master-ai .srd-ai-hero p{margin:0;color:#e3f4e9;font-size:13px}
+#master-ai .srd-ai-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+#master-ai .srd-ai-stat{border:1px solid #dce8e0;border-radius:12px;padding:12px;background:#fff}
+#master-ai .srd-ai-stat b{display:block;font-size:22px;color:#176b43}
+#master-ai .srd-ai-muted{font-size:12px;color:#68776d;overflow-wrap:anywhere}
+#master-ai .srd-ai-task{border:1px solid #dce8e0;border-radius:12px;padding:12px;margin:10px 0;background:#fff}
+#master-ai .srd-ai-task-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#master-ai .srd-ai-task-head strong{overflow-wrap:anywhere}
+#master-ai .srd-ai-chip{font-size:11px;padding:4px 8px;border-radius:99px;background:#edf5ef;color:#175c3b;white-space:nowrap}
+#master-ai .srd-ai-actions{display:flex;gap:8px;flex-wrap:wrap}
+#master-ai #srdAiAnalysis{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8f6;border-radius:10px;padding:12px;font-size:13px}
+#master-ai #srdAiStatus{padding:10px;border-radius:10px;background:#edf5ef;color:#175c3b;font-size:13px}
+#master-ai #srdAiStatus[data-state="error"]{background:#fff0ed;color:#9c2e20}
+@media(max-width:480px){#master-ai .srd-ai-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#master-ai .srd-ai-task-head{flex-direction:column}}
