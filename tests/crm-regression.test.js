@@ -245,7 +245,7 @@ test('Master AI and specialist agents wait for complete paginated cloud hydratio
   const cloud = read('cloud-sync.js');
   const master = read('srd-master-agent.js');
   const specialists = read('srd-specialist-agents.js');
-  assert.match(cloud, /window\\.srCloudFullyHydrated=false/);
+  assert.match(cloud, /window\.srCloudFullyHydrated=false/);
   assert.match(cloud, /window\\.srCloudFullyHydrated=true/);
   assert.match(master, /window\\.srCloudFullyHydrated/);
   assert.match(specialists, /window\\.srCloudFullyHydrated/);
