@@ -165,7 +165,9 @@ Deno.serve(async (req: Request) => {
         .filter((part: { type?: string }) => part.type === "text")
         .map((part: { text?: string }) => part.text ?? "").join("");
     } else {
-      output = provider === "openai"\n        ? (result.output_text ?? (result.output ?? []).flatMap((item: { content?: Array<{ text?: string }> }) => item.content ?? []).map((part: { text?: string }) => part.text ?? "").join(""))\n        : (result.choices?.[0]?.message?.content ?? "");
+      output = provider === "openai"
+        ? (result.output_text ?? (result.output ?? []).flatMap((item: { content?: Array<{ text?: string }> }) => item.content ?? []).map((part: { text?: string }) => part.text ?? "").join(""))
+        : (result.choices?.[0]?.message?.content ?? "");
     }
     return json({
       ok: true, provider, model, output,
