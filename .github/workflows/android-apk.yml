@@ -4,7 +4,9 @@ on:
   push:
     paths:
       - 'index.html'
-      - 'styles.css'\n      - 'srd-master-agent.css'\n      - 'srd-master-agent.js'
+      - 'styles.css'
+      - 'srd-master-agent.css'
+      - 'srd-master-agent.js'
       - 'staff-control.css'
       - 'staff-control.js'
       - 'app.js'
