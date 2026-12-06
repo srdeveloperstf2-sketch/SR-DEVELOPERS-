@@ -58,3 +58,13 @@ test('Claude provider is separately disabled by default and uses a server-side k
   assert.match(source, /Claude API usage is billable/);
   assert.doesNotMatch(source, /ANTHROPIC_API_KEY.*index\.html/);
 });
+
+\ntest('OpenAI provider is separately disabled by default and uses a server-side key', () => {
+  assert.match(source, /provider === "openai"/);
+  assert.match(source, /OPENAI_API_ENABLED.*!== "true"/);
+  assert.match(source, /OPENAI_API_KEY/);
+  assert.match(source, /api\\.openai\\.com\\/v1\\/responses/);
+  assert.match(source, /gpt-4\\.1-mini/);
+  assert.match(source, /OpenAI API usage is billable/);
+  assert.doesNotMatch(source, /OPENAI_API_KEY.*index\\.html/);
+});
