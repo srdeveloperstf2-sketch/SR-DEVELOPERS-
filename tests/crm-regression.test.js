@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const read = path => fs.readFileSync(path, 'utf8');
+const app = read('app.js');
 const auth = read('auth.js');
 const cloud = read('cloud-sync.js');
 const registerPush = read('supabase/functions/register-push-device/index.ts');
@@ -172,4 +173,33 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storage:window\.localStorage/);
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
+});
+
+
+test('payment and broker commission amounts reject invalid, zero and negative values', () => {
+  const helperMatch=app.match(/const positiveMoneyAmount=value=>\{[\s\S]*?\};/);
+  assert.ok(helperMatch,'money validator exists');
+  const helper=helperMatch[0];
+  const positiveMoneyAmount=vm.runInNewContext(helper+';positiveMoneyAmount');
+  assert.equal(positiveMoneyAmount(''),null);
+  assert.equal(positiveMoneyAmount('abc'),null);
+  assert.equal(positiveMoneyAmount('0'),null);
+  assert.equal(positiveMoneyAmount('-50'),null);
+  assert.equal(positiveMoneyAmount('1,250.50'),1250.5);
+  assert.equal(positiveMoneyAmount('250'),250);
+  assert.match(app,/const amount=positiveMoneyAmount\(\$\('pAmount'\)\.value\);if\(amount===null\)/);
+  assert.match(app,/const amount=positiveMoneyAmount\(\$\('payAmount'\)\.value\);if\(amount===null\)/);
+  assert.match(app,/db\.payments\.push\(\{id:crypto\.randomUUID\(\),booking:\$\('pBooking'\)\.value,amount,date:\$\('pDate'\)\.value/);
+  assert.match(app,/db\.partnerPayouts\.push\(\{id:crypto\.randomUUID\(\),partner:\$\('payPartner'\)\.value,booking:\$\('payBooking'\)\.value,amount,status:\$\('payStatus'\)\.value/);
+  assert.doesNotMatch(app,/db\.payments\.push\(\{[^}]*amount:\$\('pAmount'\)\.value/);
+  assert.doesNotMatch(app,/db\.partnerPayouts\.push\(\{[^}]*amount:\$\('payAmount'\)\.value/);
+});
+
+
+test('branch regression workflow uses Node 24-compatible actions and disables cache',()=>{
+  const ci=read('.github/workflows/source-regression.yml');
+  assert.ok(ci.includes('actions/checkout@v5'));
+  assert.ok(ci.includes('actions/setup-node@v5'));
+  assert.ok(ci.includes('package-manager-cache: false'));
+  assert.ok(!ci.includes('actions/checkout@v4')&&!ci.includes('actions/setup-node@v4'));
 });
