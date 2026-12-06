@@ -31,9 +31,32 @@
       out.textContent='WebGPU adapter उपलब्ध है ('+[info.vendor,info.architecture].filter(Boolean).join(' / ')+')। यह केवल शुरुआती compatibility check है; model size, memory और speed का परीक्षण बाकी है। कोई model डाउनलोड नहीं हुआ।';
     }catch(error){out.textContent='WebGPU check असफल: '+(error?.message||'GPU adapter unavailable')+'. कोई model डाउनलोड नहीं हुआ।';}
   }
+  async function runOpenAi(){
+    const input=$('srdOpenAiPrompt'),out=$('srdOpenAiOutput'),button=$('srdOpenAiRun');
+    const prompt=input?.value.trim()||'';
+    if(!state.userId||!prompt||!window.srSupabase){if(out)out.textContent='पहले Admin Login करें और निर्देश लिखें।';return;}
+    button.disabled=true;button.textContent='जवाब आ रहा है…';
+    if(out)out.textContent='सुरक्षित server connection जाँचा जा रहा है…';
+    try{
+      const {data,error}=await window.srSupabase.functions.invoke('srd-openai-assistant',{body:{prompt}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      if(out)out.textContent=data?.output||'मॉडल से कोई text response नहीं मिला।';
+      setStatus('ChatGPT API से जवाब मिला। CRM में कोई बदलाव नहीं किया गया।');
+    }catch(error){
+      const status=error?.context?.status;
+      const detail=error?.message||String(error);
+      if(out)out.textContent=status===404
+        ?'OpenAI Edge Function अभी Supabase पर deploy नहीं है।'
+        :status===503
+          ?'OpenAI API अभी server पर बंद है या configuration अधूरी है। कोई billable request नहीं हुई।'
+          :'ChatGPT API उपलब्ध नहीं: '+detail;
+      setStatus('ChatGPT API अभी सक्रिय नहीं है। कोई CRM बदलाव नहीं हुआ।',true);
+    }finally{button.disabled=!state.userId;button.textContent='ChatGPT से पूछें';}
+  }
   function disable(){state.userId=null;state.tasks=[];const tab=document.querySelector('[data-tab="master-ai"]'),section=$('master-ai');if(tab)tab.hidden=true;if(section)section.hidden=true;}
   function enable(profile){if(!isAdmin(profile)){disable();return;}state.userId=profile.id;loadTasks();const tab=document.querySelector('[data-tab="master-ai"]'),section=$('master-ai');if(tab)tab.hidden=false;if(section)section.hidden=false;renderTasks();setStatus('Master Agent तैयार है। यह अभी नियम-आधारित MVP है; बाहरी AI model जुड़ा नहीं है।');}
-  function init(){const form=$('srdAiTaskForm');if(form)form.addEventListener('submit',e=>{e.preventDefault();const input=$('srdAiTaskInput'),title=input?.value.trim()||'';if(!title)return;state.tasks.push(makeTask(title));if(saveTasks()){input.value='';renderTasks();setStatus('निर्देश '+state.tasks[state.tasks.length-1].department+' विभाग के Task में बदला गया। कोई बाहरी कार्रवाई नहीं हुई।');}});$('srdAiAnalyze')?.addEventListener('click',analyzeCrm);$('srdAiModelCheck')?.addEventListener('click',checkLocalModelCapability);window.addEventListener('sr-auth-ready',e=>enable(e.detail?.profile||window.srCurrentProfile));window.addEventListener('sr-auth-logout',disable);window.addEventListener('sr-cloud-ready',()=>setStatus('सुरक्षित Cloud Sync उपलब्ध है। CRM analysis चलाया जा सकता है।'));if(window.srCurrentProfile)enable(window.srCurrentProfile);}
+  function init(){const form=$('srdAiTaskForm');if(form)form.addEventListener('submit',e=>{e.preventDefault();const input=$('srdAiTaskInput'),title=input?.value.trim()||'';if(!title)return;state.tasks.push(makeTask(title));if(saveTasks()){input.value='';renderTasks();setStatus('निर्देश '+state.tasks[state.tasks.length-1].department+' विभाग के Task में बदला गया। कोई बाहरी कार्रवाई नहीं हुई।');}});$('srdAiAnalyze')?.addEventListener('click',analyzeCrm);$('srdAiModelCheck')?.addEventListener('click',checkLocalModelCapability);$('srdOpenAiRun')?.addEventListener('click',runOpenAi);window.addEventListener('sr-auth-ready',e=>enable(e.detail?.profile||window.srCurrentProfile));window.addEventListener('sr-auth-logout',disable);window.addEventListener('sr-cloud-ready',()=>setStatus('सुरक्षित Cloud Sync उपलब्ध है। CRM analysis चलाया जा सकता है।'));if(window.srCurrentProfile)enable(window.srCurrentProfile);}
   window.srMasterAgent=Object.freeze({version:'0.1.0-mvp',getStatus:()=>({enabled:!!state.userId,taskCount:state.tasks.length,mode:'deterministic-local-no-external-model'}),addTask:title=>{if(!state.userId||!String(title||'').trim())return false;state.tasks.push(makeTask(String(title)));return saveTasks();},analyzeCrm});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
