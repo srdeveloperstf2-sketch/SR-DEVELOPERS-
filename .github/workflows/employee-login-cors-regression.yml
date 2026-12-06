@@ -1,0 +1,33 @@
+name: Employee login CORS regression
+
+on:
+  push:
+    branches:
+      - security/employee-login-cors-allowlist-20261203
+    paths:
+      - 'tests/employee-login-cors.test.js'
+      - '.github/workflows/employee-login-cors-regression.yml'
+      - 'supabase/functions/login-with-employee-code/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/employee-login-cors.test.js'
+      - '.github/workflows/employee-login-cors-regression.yml'
+      - 'supabase/functions/login-with-employee-code/**'
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Run employee login CORS regression
+        run: node --test tests/employee-login-cors.test.js
