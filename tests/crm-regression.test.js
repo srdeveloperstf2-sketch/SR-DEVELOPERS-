@@ -153,7 +153,7 @@ test('auth emits readiness once and native app skips service-worker registration
   const html = read('index.html');
   assert.equal((authCode.match(/sr-auth-ready/g)||[]).length, 2); // one in showApp; one comment only
   assert.match(html, /!window\.Capacitor\?\.isNativePlatform\?\./);
-  assert.match(read('sw.js'), /sr-crm-v46/);
+  assert.match(read('sw.js'), /sr-crm-v48/);
 });
 
 test('security-definer privilege hardening migration restricts public RPC and preserves authenticated helpers', () => {
@@ -199,4 +199,31 @@ test('SRD Master Agent Phase 1 is local-only, read-only, and has no external exe
 test('Android build validates and packages the SRD Master Agent assets', () => {
   assert.match(workflow, /node --check srd-master-agent\.js/);
   assert.match(workflow, /srd-master-agent\.css srd-master-agent\.js/);
+});
+
+
+test('Master Agent reads only role-filtered cloud-hydrated CRM data', () => {
+  const agent = read('srd-master-agent.js');
+  assert.match(agent, /window\.srCloudReady/);
+  assert.match(agent, /window\.srDb/);
+  assert.doesNotMatch(agent, /JSON\.parse\(localStorage\.getItem\('srcrm_v11'/);
+});
+
+test('Sales and Marketing agents require ready cloud data and do not call external services', () => {
+  const specialists = read('srd-specialist-agents.js');
+  assert.match(specialists, /function sales\(/);
+  assert.match(specialists, /function marketing\(/);
+  assert.match(specialists, /window\.srCloudReady&&window\.srDb/);
+  assert.match(specialists, /overdue/);
+  assert.match(specialists, /Project-wise visible lead counts/);
+  assert.doesNotMatch(specialists, /fetch\s*\(/);
+  assert.doesNotMatch(specialists, /\.from\s*\(/);
+});
+
+test('Android workflow and PWA cache include both specialist agents', () => {
+  assert.match(workflow, /node --check srd-specialist-agents\.js/);
+  assert.match(workflow, /srd-specialist-agents\.css srd-specialist-agents\.js/);
+  assert.match(read('sw.js'), /srd-specialist-agents\.js/);
+  assert.match(read('index.html'), /id="srdSalesRun"/);
+  assert.match(read('index.html'), /id="srdMarketingRun"/);
 });
