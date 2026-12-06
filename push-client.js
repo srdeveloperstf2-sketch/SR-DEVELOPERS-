@@ -24,8 +24,8 @@
 
  const platform=()=>window.Capacitor?.getPlatform?.()==="ios"?"ios":"android";
  async function session(){const c=window.srAuthClient; if(!c)return null;const {data}=await c.auth.getSession();return data?.session||null}
- async function call(action,token,extra={}){
-  const s=await session();if(!s?.access_token||!config.url||!config.publishableKey)throw new Error("Push registration needs active CRM login");
+ async function call(action,token,extra={},accessTokenOverride){
+  const s=accessTokenOverride?{access_token:accessTokenOverride}:await session();if(!s?.access_token||!config.url||!config.publishableKey)throw new Error("Push registration needs active CRM login");
   const r=await fetch(config.url+"/functions/v1/register-push-device",{method:"POST",headers:{"Content-Type":"application/json","apikey":config.publishableKey,"Authorization":"Bearer "+s.access_token},body:JSON.stringify({action,token,platform:platform(),label:"S.R. CRM Android",...extra})});
   if(!r.ok)throw new Error("Device token endpoint failed "+r.status);
   return r.json();
@@ -62,13 +62,13 @@
   }catch(e){ready=false;console.error("Push setup error",e)}
   finally{registering=false}
  }
- async function revoke(){
+ async function revoke(accessTokenOverride){
   let t=registeredToken;
   try{if(!t)t=localStorage.getItem("sr.crm.push.token")}catch{}
   ready=false;
   if(t){
    try{
-    await call("revoke",t);
+    await call("revoke",t,{},accessTokenOverride);
     registeredToken=null;
     try{localStorage.removeItem("sr.crm.push.token")}catch{}
     if(native.unregister)await native.unregister();
@@ -76,6 +76,6 @@
   }else registeredToken=null;
  }
  window.addEventListener("sr-auth-ready",register);
- window.addEventListener("sr-auth-logout",revoke);
+ window.addEventListener("sr-auth-logout",event=>revoke(event?.detail?.accessToken));
  window.srPushRegistration={register,revoke};
 })();
