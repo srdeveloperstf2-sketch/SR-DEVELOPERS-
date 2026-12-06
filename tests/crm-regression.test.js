@@ -173,3 +173,12 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
 });
+
+
+test('FCM scheduler documentation uses the exact dispatcher service-account secret name', () => {
+  const setupSql = read('supabase/fcm_cron_setup.sql');
+  const dispatcher = read('supabase/functions/deliver-crm-push/index.ts');
+  assert.match(setupSql, /FCM_SERVICE_ACCOUNT_JSON/);
+  assert.doesNotMatch(setupSql, /FCMS_SERVICE_ACCOUNT_JSON/);
+  assert.match(dispatcher, /Deno\.env\.get\("FCM_SERVICE_ACCOUNT_JSON"\)/);
+});
