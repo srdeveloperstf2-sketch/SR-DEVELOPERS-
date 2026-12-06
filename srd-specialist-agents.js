@@ -4,7 +4,7 @@
   const $=id=>document.getElementById(id);
   let profile=null;
   const isAdmin=p=>String(p?.role||'').trim().toLowerCase()==='admin';
-  const safeDb=()=>window.srCloudReady&&window.srDb?window.srDb:null;
+  const safeDb=()=>profile&&isAdmin(profile)&&window.srCloudReady&&window.srDb?window.srDb:null;
   const arr=(db,key)=>Array.isArray(db?.[key])?db[key]:[];
   const today=()=>new Date().toISOString().slice(0,10);
   const dueSummary=db=>{
