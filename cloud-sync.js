@@ -80,7 +80,7 @@
   async function init(supabase,userData,profileData){
     client=supabase;user=userData;profile=profileData;ready=false;
     window.srCloudReady=false;
-    const {data:profiles,error:profilesError}=await client.from('profiles').select('id,employee_code,full_name,role,manager_id,team_leader_id,is_active').eq('is_active',true);
+    const {data:profiles,error:profilesError}=await client.from('profiles').select('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active').eq('is_active',true);
     if(profilesError) throw new Error('Staff directory load failed: '+profilesError.message);
     profileByName=new Map((profiles||[]).map(p=>[String(p.full_name||'').trim().toLowerCase(),p.id]));
     window.srEmployeeDirectory=profiles||[];
