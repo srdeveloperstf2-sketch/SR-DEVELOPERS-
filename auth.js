@@ -342,12 +342,56 @@
     if(role!=='manager'&&!managerId){setState('इस Role के लिए Reporting Manager चुनना जरूरी है।',true);return;}
     button.disabled=true;button.textContent='Login ID बनाई जा रही है…';
     try{
-      const {data:request,error:requestError}=await client.from('staff_signup_requests').insert({
-        full_name:name,email,phone:phone||null,requested_role:role,
-        message:'Admin द्वारा सीधे बनाया गया Staff Login',status:'pending'
-      }).select('id').single();
-      if(requestError)throw new Error('Staff request सेव नहीं हुई: '+requestError.message);
-      const created=await createStaff({requestId:request.id,role,managerId});
+      // Reuse this employee's existing pending request instead of inserting a
+      // second row for the same email (the database enforces one pending request
+      // per email). Only reuse it when the name and mobile also match.
+      const normalizePhone=value=>String(value||'').replace(/\D/g,'');
+      const {data:pendingRows,error:pendingLookupError}=await client
+        .from('staff_signup_requests').select('id,full_name,email,phone')
+        .eq('status','pending').order('created_at',{ascending:false});
+      if(pendingLookupError)throw new Error('Pending Requests जाँच नहीं सकीं: '+pendingLookupError.message);
+      const existingPending=(pendingRows||[]).find(row=>
+        String(row.email||'').trim().toLowerCase()===email
+      );
+      let requestId;
+      if(existingPending){
+        const sameName=String(existingPending.full_name||'').trim().toLowerCase()===name.toLowerCase();
+        const oldPhone=normalizePhone(existingPending.phone);
+        const newPhone=normalizePhone(phone);
+        if(!sameName || (oldPhone && newPhone && oldPhone!==newPhone)){
+          throw new Error('इस Email पर पहले से दूसरी Staff Request Pending है। Requests Refresh करके नाम और मोबाइल verify करें; नई Request नहीं बनाई गई।');
+        }
+        requestId=existingPending.id;
+      }else{
+        const {data:request,error:requestError}=await client.from('staff_signup_requests').insert({
+          full_name:name,email,phone:phone||null,requested_role:role,
+          message:'Admin द्वारा सीधे बनाया गया Staff Login',status:'pending'
+        }).select('id').single();
+        if(requestError){
+          // Handle a concurrent insert safely: re-read the winner of the unique
+          // pending-email index and reuse only if it belongs to this same person.
+          if(requestError.code==='23505'){
+            const {data:retryRows,error:retryError}=await client
+              .from('staff_signup_requests').select('id,full_name,email,phone')
+              .eq('status','pending').order('created_at',{ascending:false});
+            const duplicate=(retryRows||[]).find(row=>
+              String(row.email||'').trim().toLowerCase()===email
+            );
+            if(retryError || !duplicate ||
+              String(duplicate.full_name||'').trim().toLowerCase()!==name.toLowerCase() ||
+              (normalizePhone(duplicate.phone) && normalizePhone(phone) &&
+                normalizePhone(duplicate.phone)!==normalizePhone(phone))){
+              throw new Error('इस Email की Pending Request पहले से मौजूद है। Requests Refresh करके सही कर्मचारी की Request जाँचें।');
+            }
+            requestId=duplicate.id;
+          }else{
+            throw new Error('Staff request सेव नहीं हुई: '+requestError.message);
+          }
+        }else{
+          requestId=request.id;
+        }
+      }
+      const created=await createStaff({requestId,role,managerId});
       showCreatedAccount(created);
       directStaffForm.reset();refreshDirectStaffManagers();
       await initStaffAdmin();
