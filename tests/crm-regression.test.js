@@ -171,7 +171,9 @@ test('WhatsApp webhook records provider from-me messages as outgoing', () => {
   assert.match(webhook, /direction: fromMe \|\| eventType === "message:sent:new" \? "outgoing" : "incoming"/);
   assert.match(webhook, /const fromMe = data\.from_me === true \|\| data\.whatsapp_from_me === true/);
 });
-\ntest('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {
+
+
+test('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {
   assert.match(auth, /persistSession:true/);
   assert.match(auth, /autoRefreshToken:true/);
   assert.match(auth, /storage:window\.localStorage/);
