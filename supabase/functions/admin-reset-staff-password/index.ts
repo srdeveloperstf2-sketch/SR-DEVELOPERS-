@@ -1,7 +1,16 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const origins = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://srdeveloperstf2-sketch.github.io,https://localhost,capacitor://localhost,http://localhost")
+// Always retain the published CRM web origin and the Capacitor app origin.
+ // Additional origins may be configured explicitly; never use wildcard CORS.
+const builtInOrigins = [
+  "https://srdeveloperstf2-sketch.github.io",
+  "capacitor://localhost",
+  "https://localhost",
+  "http://localhost",
+];
+const configuredOrigins = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
   .split(",").map(v => v.trim()).filter(Boolean);
+const origins = [...new Set([...builtInOrigins, ...configuredOrigins])];
 
 function cors(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
