@@ -173,3 +173,34 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
 });
+
+
+test('staff password reset forwards the verified Admin session and requires explicit success', () => {
+  const staffControl = read('staff-control.js');
+  assert.match(staffControl, /client\.functions\.invoke\('admin-reset-staff-password',[\s\S]*headers:\{Authorization:'Bearer '\+token\}/);
+  assert.match(staffControl, /data\?\.success!==true\|\|!data\?\.temporaryPassword/);
+  assert.match(staffControl, /statusCode===401/);
+  assert.match(staffControl, /statusCode===403/);
+});
+
+test('password reset Edge Function validates active Admin and refuses Admin or inactive targets', () => {
+  const reset = read('supabase/functions/admin-reset-staff-password/index.ts');
+  assert.match(reset, /auth\.getUser\(token\)/);
+  assert.match(reset, /adminProfile\?\.role !== "admin"/);
+  assert.match(reset, /adminProfile\?\.is_active !== true/);
+  assert.match(reset, /target\.role === "admin"/);
+  assert.match(reset, /target\.is_active !== true/);
+  assert.match(reset, /auth\.admin\.updateUserById\(userId/);
+  assert.doesNotMatch(reset, /Access-Control-Allow-Origin["']\s*:\s*["']\*["']/);
+});
+
+
+test('staff password reset gateway allows CORS preflight while handler enforces Admin JWT', () => {
+  const cfg = read('supabase/config.toml');
+  const reset = read('supabase/functions/admin-reset-staff-password/index.ts');
+  assert.match(cfg, /\[functions\.admin-reset-staff-password\]\s+verify_jwt = false/);
+  assert.match(reset, /if \(req\.method === "OPTIONS"\) return new Response\(null, \{ status: 204/);
+  assert.match(reset, /const token = authorization\.match\(/);
+  assert.match(reset, /auth\.getUser\(token\)/);
+  assert.match(reset, /origins\.includes\(origin\)/);
+});
