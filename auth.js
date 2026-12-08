@@ -345,7 +345,7 @@
       // Reuse this employee's existing pending request instead of inserting a
       // second row for the same email (the database enforces one pending request
       // per email). Only reuse it when the name and mobile also match.
-      const normalizePhone=value=>String(value||'').replace(/\\D/g,'');
+      const normalizePhone=value=>String(value||'').replace(/\D/g,'');
       const {data:pendingRows,error:pendingLookupError}=await client
         .from('staff_signup_requests').select('id,full_name,email,phone')
         .eq('status','pending').order('created_at',{ascending:false});
