@@ -31,13 +31,18 @@ Deno.serve(async req=>{
  if(error)return reply({error:"Queue read failed"},500);
  if(!jobs?.length)return reply({processed:0});
  let bearer:string;try{bearer=await accessToken(sa)}catch{return reply({error:"FCM OAuth failed"},503)}
- let sent=0,failed=0,invalid=0;
+ let processed=0,sent=0,failed=0,invalid=0;
  for(const job of jobs){
   // Claim each row atomically via conditional update to reduce concurrent duplicate sends.
   const {data:claim}=await db.from("crm_push_jobs").update({status:"processing",attempts:job.attempts+1,claimed_at:new Date().toISOString()}).eq("id",job.id).in("status",["pending","failed"]).select("id").maybeSingle();
   if(!claim)continue;
-  const {data:devices}=await db.from("push_device_tokens").select("id,token").eq("user_id",job.recipient_id).is("revoked_at",null);
-  if(!devices?.length){await db.from("crm_push_jobs").update({status:"failed",last_error:"No active device token",next_attempt_at:new Date(Date.now()+3600000).toISOString()}).eq("id",job.id);failed++;continue}
+  processed++;
+  const {data:devices,error:deviceError}=await db.from("push_device_tokens").select("id,token").eq("user_id",job.recipient_id).is("revoked_at",null);
+  if(deviceError||!devices?.length){
+   const message=deviceError?"Device lookup failed: "+deviceError.message:"No active device token";
+   await db.from("crm_push_jobs").update({status:"failed",last_error:message.slice(0,300),next_attempt_at:new Date(Date.now()+3600000).toISOString()}).eq("id",job.id).eq("status","processing");
+   failed++;continue;
+  }
   let jobSent=false,permanent=false,lastError="";
   for(const d of devices){
    const res=await fetch("https://fcm.googleapis.com/v1/projects/"+sa.project_id+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+bearer,"Content-Type":"application/json"},body:JSON.stringify({message:{token:d.token,notification:{title:job.title,body:job.body},data:Object.fromEntries(Object.entries(job.data||{}).map(([k,v])=>[k,String(v)])),android:{priority:"HIGH",notification:{channel_id:"crm-push"}}}})});
@@ -57,5 +62,5 @@ Deno.serve(async req=>{
   if(jobSent){await db.from("crm_push_jobs").update({status:"sent",sent_at:new Date().toISOString(),last_error:null}).eq("id",job.id);sent++}
   else {const attempts=job.attempts+1;const delay=Math.min(3600,30*Math.pow(2,attempts));await db.from("crm_push_jobs").update({status:"failed",last_error:lastError||"No send succeeded",next_attempt_at:new Date(Date.now()+delay*1000).toISOString()}).eq("id",job.id);failed++;if(permanent)break}
  }
- return reply({processed:jobs.length,sent,failed,invalidTokensRevoked:invalid});
+ return reply({processed,sent,failed,invalidTokensRevoked:invalid});
 });
