@@ -175,4 +175,12 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /client\.auth\.signOut\(\)/);
 });
 
-test('employee ID and designation are visible in session and staff directory', () => {\n  const staff = read('staff-control.js');\n  const html = read('index.html');\n  assert.match(auth, /profile\.designation/);\n  assert.match(auth, /profile\.employee_code/);\n  assert.match(staff, /Employee ID:/);\n  assert.match(staff, /p\.designation/);\n  assert.match(html, /Employee ID/);\n});\n
+test('employee ID and designation are visible in session and staff directory', () => {
+  const staff = read('staff-control.js');
+  const html = read('index.html');
+  assert.match(auth, /profile\.designation/);
+  assert.match(auth, /profile\.employee_code/);
+  assert.match(staff, /Employee ID:/);
+  assert.match(staff, /p\.designation/);
+  assert.match(html, /Employee ID/);
+});
