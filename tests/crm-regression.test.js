@@ -95,6 +95,8 @@ test('Supabase live preflight report is read-only and checks critical backend ga
   assert.match(preflight, /crm_push_jobs/);
   assert.match(preflight, /Duplicate active plot\/unit bookings/);
   assert.match(preflight, /FCM cron schedule/);
+  assert.match(preflight, /FCM exhausted retry jobs/);
+  assert.match(preflight, /attempts>=8/);
   assert.match(preflight, /Security helper public/);
 });
 
