@@ -14,3 +14,8 @@ verify_jwt = true
 
 [functions.deliver-crm-push]
 verify_jwt = false
+
+# The handler validates the bearer token with auth.getUser() and checks active Admin role.
+# Disable gateway JWT validation so unauthenticated CORS OPTIONS preflight can reach the handler.
+[functions.admin-reset-staff-password]
+verify_jwt = false
