@@ -32,7 +32,8 @@ test('team-leader and manager access uses recursive reporting scope', () => {
 });
 
 test('cloud sync cache quota failures do not abort initialization', async () => {
-  assert.match(cloud, /select\('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active'\)/);\n  assert.match(cloud, /function safeCacheSave\(db\)\{try\{localStorage\.setItem/);
+  assert.match(cloud, /select\('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active'\)/);
+  assert.match(cloud, /function safeCacheSave\(db\)\{try\{localStorage\.setItem/);
   assert.match(cloud, /CRM local cache save failed; cloud remains primary/);
   assert.equal((cloud.match(/safeCacheSave\(db\);/g)||[]).length, 2);
 
