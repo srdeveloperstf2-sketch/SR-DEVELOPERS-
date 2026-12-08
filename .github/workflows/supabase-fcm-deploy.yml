@@ -12,10 +12,10 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Setup pinned Supabase CLI
+        uses: supabase/setup-cli@v1
         with:
-          node-version: 22
+          version: 2.63.0
       - name: Check deployment credential is present
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -28,6 +28,6 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          npx --yes supabase@latest login --token "$SUPABASE_ACCESS_TOKEN"
-          npx --yes supabase@latest functions deploy register-push-device --project-ref amzqgvyslzvhcilawunc
-          npx --yes supabase@latest functions deploy deliver-crm-push --project-ref amzqgvyslzvhcilawunc
+          supabase login --token "$SUPABASE_ACCESS_TOKEN"
+          supabase functions deploy register-push-device --project-ref amzqgvyslzvhcilawunc
+          supabase functions deploy deliver-crm-push --project-ref amzqgvyslzvhcilawunc

@@ -11,6 +11,8 @@ const delivery = read('supabase/functions/deliver-crm-push/index.ts');
 const roles = read('supabase/role_access_migration.sql');
 const hardening = read('supabase/final_hardening_migration.sql');
 const workflow = read('.github/workflows/android-apk.yml');
+const fcmDeployWorkflow = read('.github/workflows/supabase-fcm-deploy.yml');
+const singleStaffReset = read('supabase/functions/admin-reset-staff-password/index.ts');
 
 test('auth session verifies active staff profile', () => {
   assert.match(auth, /from\('profiles'\)\.select\('full_name,role,is_active,employee_code'\)/);
@@ -85,7 +87,7 @@ test('Android workflow validates code, Firebase config and artifact', () => {
   assert.match(workflow, /GOOGLE_SERVICES_JSON_BASE64/);
   assert.match(workflow, /in\.srdevelopers\.crm/);
   assert.match(workflow, /assembleDebug/);
-  assert.match(workflow, /actions\/upload-artifact@v5/);
+  assert.match(workflow, /actions\/upload-artifact@v5/); // PR3 is based on main; PR2's v6 upgrade is separate.
 });
 
 test('Supabase live preflight report is read-only and checks critical backend gates', () => {
@@ -172,4 +174,39 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storage:window\.localStorage/);
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
+});
+
+
+const prSourceWorkflow = read('.github/workflows/pr-source-regression.yml');
+
+test('branch-scoped regression workflow is read-only and non-deploying', () => {
+  assert.ok(prSourceWorkflow.includes('branches:\n      - fix/pin-fcm-deploy-cli-20261128'));
+  assert.ok(prSourceWorkflow.includes('pull_request:\n    branches: [main]'));
+  assert.ok(prSourceWorkflow.includes('workflow_dispatch:'));
+  assert.ok(prSourceWorkflow.includes('permissions:\n  contents: read'));
+  assert.ok(prSourceWorkflow.includes('node --test tests/*.test.js'));
+  assert.doesNotMatch(prSourceWorkflow, /supabase functions deploy/);
+  assert.doesNotMatch(prSourceWorkflow, /secrets\./);
+  assert.doesNotMatch(prSourceWorkflow, /pull_request_target:/);
+});
+
+test('FCM deployment workflow pins Supabase CLI and remains manually triggered', () => {
+  assert.match(fcmDeployWorkflow, /workflow_dispatch:/);
+  assert.match(fcmDeployWorkflow, /supabase\/setup-cli@v1/);
+  assert.match(fcmDeployWorkflow, /version:\s*2\.63\.0/);
+  assert.doesNotMatch(fcmDeployWorkflow, /supabase@latest/);
+  assert.match(fcmDeployWorkflow, /supabase functions deploy register-push-device/);
+  assert.match(fcmDeployWorkflow, /supabase functions deploy deliver-crm-push/);
+  assert.doesNotMatch(fcmDeployWorkflow, /^\s{2}(?:push|pull_request|schedule):/m);
+});
+
+test('single-staff password reset blocks admin and inactive targets before mutation', () => {
+  assert.match(singleStaffReset, /select\("id,full_name,employee_code,phone,is_active,role"\)/);
+  assert.match(singleStaffReset, /adminProfile\?\.role !== "admin" \|\| adminProfile\?\.is_active !== true/);
+  assert.match(singleStaffReset, /target\.role === "admin"/);
+  assert.match(singleStaffReset, /target\.is_active !== true/);
+  const adminGuard = singleStaffReset.indexOf('target.role === "admin"');
+  const inactiveGuard = singleStaffReset.indexOf('target.is_active !== true');
+  const mutation = singleStaffReset.indexOf('admin.auth.admin.updateUserById');
+  assert.ok(adminGuard >= 0 && inactiveGuard >= 0 && mutation > adminGuard && mutation > inactiveGuard);
 });
