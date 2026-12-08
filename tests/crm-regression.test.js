@@ -13,7 +13,7 @@ const hardening = read('supabase/final_hardening_migration.sql');
 const workflow = read('.github/workflows/android-apk.yml');
 
 test('auth session verifies active staff profile', () => {
-  assert.match(auth, /from\('profiles'\)\.select\('full_name,role,is_active,employee_code'\)/);
+  assert.match(auth, /from\('profiles'\)\.select\('full_name,role,designation,is_active,employee_code'\)/);
   assert.match(auth, /sr-auth-ready/);
 });
 
@@ -32,7 +32,7 @@ test('team-leader and manager access uses recursive reporting scope', () => {
 });
 
 test('cloud sync cache quota failures do not abort initialization', async () => {
-  assert.match(cloud, /function safeCacheSave\(db\)\{try\{localStorage\.setItem/);
+  assert.match(cloud, /select\('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active'\)/);\n  assert.match(cloud, /function safeCacheSave\(db\)\{try\{localStorage\.setItem/);
   assert.match(cloud, /CRM local cache save failed; cloud remains primary/);
   assert.equal((cloud.match(/safeCacheSave\(db\);/g)||[]).length, 2);
 
@@ -153,7 +153,7 @@ test('auth emits readiness once and native app skips service-worker registration
   const html = read('index.html');
   assert.equal((authCode.match(/sr-auth-ready/g)||[]).length, 2); // one in showApp; one comment only
   assert.match(html, /!window\.Capacitor\?\.isNativePlatform\?\./);
-  assert.match(read('sw.js'), /sr-crm-v46/);
+  assert.match(read('sw.js'), /sr-crm-v48/);
 });
 
 test('security-definer privilege hardening migration restricts public RPC and preserves authenticated helpers', () => {
@@ -173,3 +173,5 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
 });
+
+test('employee ID and designation are visible in session and staff directory', () => {\n  const staff = read('staff-control.js');\n  const html = read('index.html');\n  assert.match(auth, /profile\.designation/);\n  assert.match(auth, /profile\.employee_code/);\n  assert.match(staff, /Employee ID:/);\n  assert.match(staff, /p\.designation/);\n  assert.match(html, /Employee ID/);\n});\n
