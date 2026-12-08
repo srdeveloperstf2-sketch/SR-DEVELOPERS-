@@ -13,7 +13,7 @@
   const showApp = (user, profile) => {
     login.hidden=true; appHeader.hidden=false; appMain.hidden=false; if(footer)footer.hidden=false;
     const adminMode=isAdminProfile(profile);
-    document.getElementById('sessionUser').textContent=(profile.full_name||user.email)+' · '+profile.role;
+    document.getElementById('sessionUser').textContent=(profile.full_name||user.email)+' · '+(profile.designation||({admin:'Admin',manager:'Manager',team_leader:'Team Leader',sales_executive:'Sales Executive'}[profile.role]||profile.role))+' · '+(profile.employee_code||'Employee ID उपलब्ध नहीं');
     document.querySelectorAll('.admin-only').forEach(el=>el.hidden=!adminMode);
     const staffAccountsPanel=document.getElementById('staffAccountsPanel');
     if(staffAccountsPanel) staffAccountsPanel.hidden=!adminMode;
