@@ -193,3 +193,14 @@ test('password reset Edge Function validates active Admin and refuses Admin or i
   assert.match(reset, /auth\.admin\.updateUserById\(userId/);
   assert.doesNotMatch(reset, /Access-Control-Allow-Origin["']\s*:\s*["']\*["']/);
 });
+
+
+test('staff password reset gateway allows CORS preflight while handler enforces Admin JWT', () => {
+  const cfg = read('supabase/config.toml');
+  const reset = read('supabase/functions/admin-reset-staff-password/index.ts');
+  assert.match(cfg, /\[functions\.admin-reset-staff-password\]\s+verify_jwt = false/);
+  assert.match(reset, /if \(req\.method === "OPTIONS"\) return new Response\(null, \{ status: 204/);
+  assert.match(reset, /const token = authorization\.match\(/);
+  assert.match(reset, /auth\.getUser\(token\)/);
+  assert.match(reset, /origins\.includes\(origin\)/);
+});
