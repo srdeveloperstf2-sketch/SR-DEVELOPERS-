@@ -166,7 +166,12 @@ test('security-definer privilege hardening migration restricts public RPC and pr
 });
 
 
-test('WhatsApp webhook records provider from-me messages as outgoing', () => {\n  const webhook = read('supabase/functions/timelinesai-webhook/index.ts');\n  assert.match(webhook, /direction: fromMe \\|\\| eventType === "message:sent:new" \\? "outgoing" : "incoming"/);\n  assert.match(webhook, /const fromMe = data\\.from_me === true \\|\\| data\\.whatsapp_from_me === true/);\n});\n\ntest('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {
+test('WhatsApp webhook records provider from-me messages as outgoing', () => {
+  const webhook = read('supabase/functions/timelinesai-webhook/index.ts');
+  assert.match(webhook, /direction: fromMe \|\| eventType === "message:sent:new" \? "outgoing" : "incoming"/);
+  assert.match(webhook, /const fromMe = data\.from_me === true \|\| data\.whatsapp_from_me === true/);
+});
+\ntest('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {
   assert.match(auth, /persistSession:true/);
   assert.match(auth, /autoRefreshToken:true/);
   assert.match(auth, /storage:window\.localStorage/);
