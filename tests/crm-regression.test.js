@@ -189,3 +189,13 @@ test('FCM scheduler documentation uses the exact dispatcher service-account secr
   assert.doesNotMatch(setupSql, /FCMS_SERVICE_ACCOUNT_JSON/);
   assert.match(dispatcher, /Deno\.env\.get\("FCM_SERVICE_ACCOUNT_JSON"\)/);
 });
+
+
+test('FCM dispatcher only claims pending or failed jobs and increments attempts at claim time', () => {
+  // The conditional UPDATE is the concurrency guard: a competing worker must
+  // observe no returned row after another worker has changed the status.
+  assert.match(delivery, /\.eq\("id",job\.id\)\.in\("status",\["pending","failed"\]\)\.select\("id"\)\.maybeSingle\(\)/);
+  assert.match(delivery, /attempts:job\.attempts\+1/);
+  assert.match(delivery, /if\(!claim\)continue/);
+  assert.match(delivery, /processed\+\+/);
+});
