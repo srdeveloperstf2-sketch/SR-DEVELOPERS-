@@ -166,6 +166,12 @@ test('security-definer privilege hardening migration restricts public RPC and pr
 });
 
 
+test('direct staff login normalizes phone digits correctly before matching pending requests', () => {
+  const code = read('auth.js');
+  assert.match(code, /const normalizePhone=value=>String\(value\|\|''\)\.replace\(\/\\D\/g,''\)/);
+  assert.doesNotMatch(code, /replace\(\/\\\\D\/g/);
+});
+
 test('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {
   assert.match(auth, /persistSession:true/);
   assert.match(auth, /autoRefreshToken:true/);
