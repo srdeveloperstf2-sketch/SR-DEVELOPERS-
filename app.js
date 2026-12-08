@@ -144,13 +144,17 @@ $('visitForm').onsubmit=async e=>{e.preventDefault();const item={id:crypto.rando
 $('bookingForm').onsubmit=e=>{
  e.preventDefault();
  const project=$('bProject').value, unit=$('bUnit').value.trim(), status=$('bStatus').value;
+ const lead=$('bLead').value, rawAmount=String($('bAmount').value||'').replace(/,/g,'').trim(), amount=Number(rawAmount);
+ if(!lead){alert('पहले ग्राहक / Lead चुनें।');return}
  if(!unit){alert('Plot / Unit नंबर भरें।');return}
- const conflict=db.bookings.find(x=>x.project===project&&String(x.unit||'').trim().toLowerCase()===unit.toLowerCase()&&!['cancelled','rejected','lost'].includes(String(x.status||'').toLowerCase()));
+ if(!rawAmount||!Number.isFinite(amount)||amount<=0){alert('Booking Amount सही और 0 से अधिक भरें।');return}
+ const normalizedUnit=unit.toLowerCase();
+ const conflict=db.bookings.find(x=>String(x.project||'').trim().toLowerCase()===String(project||'').trim().toLowerCase()&&String(x.unit||'').trim().toLowerCase()===normalizedUnit&&!['cancelled','rejected','lost'].includes(String(x.status||'').trim().toLowerCase()));
  if(conflict){alert('यह Plot / Unit पहले से Booking में दर्ज है। दोहरी Booking रोक दी गई है।');return}
- const inv=db.inventory.find(x=>x.project===project&&String(x.unit||'').trim().toLowerCase()===unit.toLowerCase());
- if(inv&&String(inv.status||'').toLowerCase()==='booked'){alert('Inventory में यह Plot पहले से Booked है।');return}
- db.bookings.push({id:crypto.randomUUID(),lead:$('bLead').value,project,unit,amount:$('bAmount').value,date:$('bDate').value,status});
- if(inv&&['booked','confirmed','reserved'].includes(String(status).toLowerCase()))inv.status='Booked';
+ const inv=db.inventory.find(x=>String(x.project||'').trim().toLowerCase()===String(project||'').trim().toLowerCase()&&String(x.unit||'').trim().toLowerCase()===normalizedUnit);
+ if(inv&&String(inv.status||'').trim().toLowerCase()==='booked'){alert('Inventory में यह Plot पहले से Booked है।');return}
+ db.bookings.push({id:crypto.randomUUID(),lead,project,unit,amount:amount,date:$('bDate').value,status});
+ if(inv&&['booked','confirmed','reserved'].includes(String(status).trim().toLowerCase()))inv.status='Booked';
  e.target.reset();save();render();alert('Booking सेव हो गई।');
 };
 $('checkIn').onclick=()=>attendanceAction('in');$('checkOut').onclick=()=>attendanceAction('out');function attendanceAction(kind){const staff=$('aStaff').value,date=$('aDate').value||today();if(!staff){alert('पहले Team में कर्मचारी जोड़ें।');return}let row=db.attendance.find(x=>x.staff===staff&&x.date===date);if(!row){row={id:crypto.randomUUID(),staff,date,in:'',out:''};db.attendance.push(row)}if(kind==='in'){if(row.in){alert('आज Check In पहले से दर्ज है।');return}row.in=new Date().toLocaleTimeString('en-IN')}else{if(!row.in){alert('पहले Check In करें।');return}if(row.out){alert('आज Check Out पहले से दर्ज है।');return}row.out=new Date().toLocaleTimeString('en-IN')}save();render();alert(kind==='in'?'Check In दर्ज हो गया।':'Check Out दर्ज हो गया।')}

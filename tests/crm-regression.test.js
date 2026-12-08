@@ -173,3 +173,17 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
 });
+
+
+test('booking form validates lead and positive amount and normalizes unit duplicates', () => {
+  const app = read('app.js');
+  const start = app.indexOf("$('bookingForm').onsubmit");
+  const end = app.indexOf("$('checkIn').onclick", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /if\(!lead\)/);
+  assert.match(handler, /!Number\.isFinite\(amount\)\|\|amount<=0/);
+  assert.match(handler, /String\(x\.project\|\|''\)\.trim\(\)\.toLowerCase\(\)/);
+  assert.match(handler, /String\(x\.unit\|\|''\)\.trim\(\)\.toLowerCase\(\)/);
+  assert.match(handler, /!\['cancelled','rejected','lost'\]\.includes/);
+  assert.match(handler, /db\.bookings\.push\(\{id:crypto\.randomUUID\(\),lead,project,unit,amount:amount,date/);
+});
