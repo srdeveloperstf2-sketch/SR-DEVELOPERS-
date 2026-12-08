@@ -4,6 +4,7 @@ create table if not exists public.profiles (
  id uuid primary key references auth.users(id) on delete cascade,
  full_name text not null,
  role text not null check (role in ('admin','manager','team_leader','sales_executive')),
+ designation text,
  phone text,
  manager_id uuid references public.profiles(id),
  team_leader_id uuid references public.profiles(id),
