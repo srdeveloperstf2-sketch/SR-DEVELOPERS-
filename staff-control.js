@@ -54,9 +54,28 @@
       const {data:sessionData,error:sessionError}=await client.auth.getSession();
       const token=sessionData?.session?.access_token;
       if(sessionError||!token)throw new Error('Admin Login session नहीं मिला। दोबारा Login करें।');
-      const {data,error}=await client.functions.invoke('admin-reset-staff-password',{body:{userId:id}});
-      if(error)throw error;
-      if(!data?.temporaryPassword)throw new Error(data?.error||'Server ने नया Password नहीं लौटाया।');
+      const {data,error}=await client.functions.invoke('admin-reset-staff-password',{
+        body:{userId:id},
+        headers:{Authorization:'Bearer '+token}
+      });
+      if(error){
+        let detail=error.message||'Function request failed';
+        try{
+          const response=error.context;
+          if(response&&typeof response.json==='function'){
+            const body=await response.clone().json();
+            detail=body?.detail
+              ? (body.error||detail)+': '+body.detail+(body.code?' ('+body.code+')':'')
+              : (body?.error||body?.message||detail);
+          }
+        }catch(_){}
+        const statusCode=error.context?.status;
+        if(statusCode===403)throw new Error('Password Reset सेवा ने अनुरोध अस्वीकार किया (403)। Admin को Supabase Function के CORS Origin और JWT configuration की जाँच करनी होगी।');
+        if(statusCode===401)throw new Error('Admin session मान्य नहीं है। Logout करके दोबारा Login करें।');
+        throw new Error(detail);
+      }
+      if(data?.error)throw new Error(data.detail ? data.error+': '+data.detail : data.error);
+      if(data?.success!==true||!data?.temporaryPassword)throw new Error('Server ने Password Reset की पुष्टि नहीं की। कोई नया Password जारी मानकर न चलें।');
       const result='नया अस्थायी Password: '+data.temporaryPassword+' · इसे अभी कॉपी करके कर्मचारी को निजी रूप से दें।';
       if(out)out.textContent=result;
       status('Password Reset हो गया। नया Password केवल अभी दिखाया गया है।');
