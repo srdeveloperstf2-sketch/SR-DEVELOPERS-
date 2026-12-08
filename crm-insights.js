@@ -114,7 +114,7 @@
   }
   function renderTeam() {
     if(!isManager()){$('insTeamTable').innerHTML='<p class="ins-muted">Manager Monitoring केवल Admin, Manager और Team Leader के लिए उपलब्ध है।</p>';return;}
-    const d=db(), day=$('insReportDate')?.value || today(), staff=visibleStaff().map(p=>({id:p.id,name:p.full_name,role:p.role})).filter(p=>p.id);
+    const d=db(), day=$('insReportDate')?.value || today(), staff=visibleStaff().map(p=>({id:p.id,employeeCode:p.employee_code||'ID pending',name:p.full_name,role:p.designation||p.role})).filter(p=>p.id);
     // Never fall back to an unrestricted locally cached staff list.
     const rows=staff.map(s=>{
       const mine=(d.leads||[]).filter(l=>canSeeLead(l)&&(leadOwner(l)===s.id||nameToId(l.assigned)===s.id));
@@ -125,7 +125,7 @@
       const b=(d.bookings||[]).filter(x=>ids.has(x.lead)&&dateOf(x.date||x.createdAt)===day);
       const done=follow.filter(x=>x.completedAt||x.calledAt).length;
       const pending=follow.length-done;
-      return '<tr><td><b>'+esc(s.name)+'</b><br>'+esc(s.id)+'</td><td>'+esc(s.role)+'</td><td>'+mine.length+'</td><td>'+interactions.length+'</td><td>'+follow.length+' <small>(Pending '+pending+')</small></td><td>'+v.length+'</td><td>'+b.length+'</td></tr>';
+      return '<tr><td><b>'+esc(s.name)+'</b><br>'+esc(s.employeeCode)+'</td><td>'+esc(s.role)+'</td><td>'+mine.length+'</td><td>'+interactions.length+'</td><td>'+follow.length+' <small>(Pending '+pending+')</small></td><td>'+v.length+'</td><td>'+b.length+'</td></tr>';
     });
     $('insTeamTable').innerHTML='<table><thead><tr><th>कर्मचारी</th><th>पद</th><th>Assigned Leads</th><th>Contact Entries</th><th>Follow-ups</th><th>Site Visits</th><th>Bookings</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>' || '<p class="ins-muted">कर्मचारी डेटा उपलब्ध नहीं।</p>';
   }
