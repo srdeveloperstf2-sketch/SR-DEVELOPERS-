@@ -1,0 +1,29 @@
+name: CRM source regression suite
+on:
+  push:
+    branches: [fix/fcm-secret-name-doc-20261206]
+    paths:
+      - 'supabase/fcm_cron_setup.sql'
+      - 'supabase/live_preflight_readonly.sql'
+      - 'supabase/functions/deliver-crm-push/index.ts'
+      - 'tests/crm-regression.test.js'
+      - '.github/workflows/crm-source-regression.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/fcm_cron_setup.sql'
+      - 'supabase/functions/deliver-crm-push/index.ts'
+      - 'tests/crm-regression.test.js'
+      - '.github/workflows/crm-source-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node --test tests/crm-regression.test.js

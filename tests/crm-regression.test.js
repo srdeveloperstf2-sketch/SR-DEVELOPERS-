@@ -77,6 +77,11 @@ test('FCM dispatcher requires secret and bounded retry queue', () => {
   assert.match(delivery, /\.lt\("attempts",8\)/);
   assert.match(delivery, /FCM OAuth failed/);
   assert.match(delivery, /fcmStatus==="UNREGISTERED"/);
+  assert.match(delivery, /let processed=0,sent=0,failed=0,invalid=0/);
+  assert.match(delivery, /processed\+\+/);
+  assert.match(delivery, /error:deviceError/);
+  assert.match(delivery, /Device lookup failed/);
+  assert.match(delivery, /return reply\(\{processed,sent,failed,invalidTokensRevoked:invalid\}\)/);
   assert.doesNotMatch(delivery, /res\.status===404\|\|res\.status===400/);
 });
 
@@ -95,6 +100,8 @@ test('Supabase live preflight report is read-only and checks critical backend ga
   assert.match(preflight, /crm_push_jobs/);
   assert.match(preflight, /Duplicate active plot\/unit bookings/);
   assert.match(preflight, /FCM cron schedule/);
+  assert.match(preflight, /FCM exhausted retry jobs/);
+  assert.match(preflight, /attempts>=8/);
   assert.match(preflight, /Security helper public/);
 });
 
@@ -172,4 +179,23 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storage:window\.localStorage/);
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
+});
+
+
+test('FCM scheduler documentation uses the exact dispatcher service-account secret name', () => {
+  const setupSql = read('supabase/fcm_cron_setup.sql');
+  const dispatcher = read('supabase/functions/deliver-crm-push/index.ts');
+  assert.match(setupSql, /FCM_SERVICE_ACCOUNT_JSON/);
+  assert.doesNotMatch(setupSql, /FCMS_SERVICE_ACCOUNT_JSON/);
+  assert.match(dispatcher, /Deno\.env\.get\("FCM_SERVICE_ACCOUNT_JSON"\)/);
+});
+
+
+test('FCM dispatcher only claims pending or failed jobs and increments attempts at claim time', () => {
+  // The conditional UPDATE is the concurrency guard: a competing worker must
+  // observe no returned row after another worker has changed the status.
+  assert.match(delivery, /\.eq\("id",job\.id\)\.in\("status",\["pending","failed"\]\)\.select\("id"\)\.maybeSingle\(\)/);
+  assert.match(delivery, /attempts:job\.attempts\+1/);
+  assert.match(delivery, /if\(!claim\)continue/);
+  assert.match(delivery, /processed\+\+/);
 });
