@@ -2,20 +2,6 @@ name: Build signed S.R. Developers Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '*.js'
-      - 'index.html'
-      - 'partner.html'
-      - 'styles.css'
-      - 'staff-control.css'
-      - 'supabase/config.js'
-      - 'assets/**'
-      - 'capacitor.config.json'
-      - 'capacitor.config.ts'
-      - '.github/workflows/android-signed-release.yml'
-      - 'tests/**'
 
 permissions:
   contents: read

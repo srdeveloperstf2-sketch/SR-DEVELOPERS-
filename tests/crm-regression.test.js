@@ -173,3 +173,10 @@ test('Supabase auth persists sessions and refreshes tokens until explicit logout
   assert.match(auth, /storageKey:'sr-developers-crm-auth'/);
   assert.match(auth, /client\.auth\.signOut\(\)/);
 });
+
+
+test('signed Android release is manual-only and cannot run on a source push', () => {
+  const signedRelease = read('.github/workflows/android-signed-release.yml');
+  assert.match(signedRelease, /on:\s*\n\s+workflow_dispatch:/);
+  assert.doesNotMatch(signedRelease, /^\s{2}push:/m);
+});
