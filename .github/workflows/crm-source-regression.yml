@@ -4,6 +4,7 @@ on:
     branches: [fix/fcm-secret-name-doc-20261206]
     paths:
       - 'supabase/fcm_cron_setup.sql'
+      - 'supabase/live_preflight_readonly.sql'
       - 'supabase/functions/deliver-crm-push/index.ts'
       - 'tests/crm-regression.test.js'
       - '.github/workflows/crm-source-regression.yml'
