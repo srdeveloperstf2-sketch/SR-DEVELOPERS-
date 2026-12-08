@@ -18,6 +18,7 @@ declare
   active_tokens integer := -1;
   pending_push_jobs integer := -1;
   failed_push_jobs integer := -1;
+  exhausted_retry_jobs integer := -1;
   trigger_exists boolean := false;
   fn_exists boolean;
 begin
@@ -73,7 +74,10 @@ begin
   if to_regclass('public.crm_push_jobs') is not null then
     execute 'select count(*) from public.crm_push_jobs where status in (''pending'',''processing'')' into pending_push_jobs;
     execute 'select count(*) from public.crm_push_jobs where status=''failed''' into failed_push_jobs;
+    execute 'select count(*) from public.crm_push_jobs where status=''failed'' and attempts>=8' into exhausted_retry_jobs;
     insert into srcrm_preflight_report values ('Push queue backlog','INFO','Pending/processing: '||pending_push_jobs||'; failed: '||failed_push_jobs);
+    insert into srcrm_preflight_report values ('FCM exhausted retry jobs',case when exhausted_retry_jobs>0 then 'WARN' else 'INFO' end,
+      'Failed jobs at retry cap (8 or more attempts): '||exhausted_retry_jobs||'; these rows are excluded from dispatcher retries and require operator review');
   end if;
 
   if to_regclass('cron.job') is not null then
