@@ -157,7 +157,7 @@
     if(!session){showGate();return}
     if(verificationInFlight) return verificationInFlight;
     verificationInFlight=(async()=>{
-    const {data,error}=await client.from('profiles').select('full_name,role,is_active,employee_code').eq('id',session.user.id).maybeSingle();
+    const {data,error}=await client.from('profiles').select('full_name,role,designation,is_active,employee_code').eq('id',session.user.id).maybeSingle();
     if(error || !data || !data.is_active){await client.auth.signOut();showGate();setState('इस User की सक्रिय कर्मचारी Profile नहीं मिली। Admin से संपर्क करें।',true);return}
     try {
       if(typeof window.srCloudInit!=='function') throw new Error('Cloud sync module लोड नहीं हुआ। पेज refresh करें।');
