@@ -1,15 +1,16 @@
 (() => {
   const types={leads:'lead',followups:'followup',visits:'visit',bookings:'booking',attendance:'attendance',callLogs:'call_log',inventory:'inventory',payments:'payment',partners:'partner',partnerPayouts:'partner_payout',messages:'message',resources:'resource'};
   const reverse=Object.fromEntries(Object.entries(types).map(([k,v])=>[v,k]));
-  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set();
+  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),leadById=new Map();
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
   const normalize=(item)=>({...item,id:item.id||uuid()});
+  function indexLeads(leads){const index=new Map();for(const lead of leads||[]){if(lead?.id&&!index.has(lead.id))index.set(lead.id,lead);}return index;}
   function ownerFor(key,item,db){
     const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
     if(key==='leads') return item.owner_id||item.ownerId||byName(item.assigned)||user.id;
     if(['followups','visits','bookings'].includes(key)){
-      const lead=(db.leads||[]).find(x=>x.id===item.lead);
+      const lead=leadById.get(item.lead);
       // Fail closed if a parent lead is not hydrated: do not silently reassign
       // child activity to the current user during background migration.
       return item.owner_id||item.ownerId||(lead?(lead.owner_id||lead.ownerId||byName(lead.assigned)):null)||null;
@@ -20,6 +21,9 @@
   const canWriteOwner=ownerId=>!!ownerId&&(isAdmin()||ownerId===user?.id||accessibleOwnerIds.has(ownerId));
   async function persist(db){
     if(!ready||!client||!user)return;
+    // Rebuild before owner inference: local leads may have been created or edited
+    // after initial hydration, otherwise child activity can be silently skipped.
+    leadById=indexLeads(db.leads);
     const rows=[];
     for(const [key,type] of Object.entries(types)){
       for(const raw of (db[key]||[])){
@@ -70,6 +74,8 @@
   }
   async function deleteRecord(key,id){
     if(!types[key]||!id)return;
+    // Keep ownership inference consistent with the local cache after lead deletion.
+    if(key==='leads')leadById.delete(id);
     const pending=readDeleteQueue();
     if(!pending.some(x=>x.key===key&&x.id===id)){pending.push({key,id});writeDeleteQueue(pending);}
     if(!ready||!client||!user)return {queued:true};
@@ -119,6 +125,7 @@
     }
     if(!db || typeof db!=='object' || Array.isArray(db)) db={};
     for(const key of Object.keys(types)) if(!Array.isArray(db[key])) db[key]=[];
+    leadById=indexLeads(db.leads);
     window.srDb=db;
     const seen=new Set();
     // Build per-collection ID indexes once. Repeated Array.findIndex() made
@@ -133,6 +140,7 @@
       const idx=dbIndex[key].get(row.id);
       if(idx!==undefined)db[key][idx]=payload;
       else {dbIndex[key].set(row.id,db[key].length);db[key].push(payload);}
+      if(key==='leads')leadById.set(row.id,payload);
       seen.add(row.id);
     }
     for(const key of Object.keys(types))if(!Array.isArray(db[key]))db[key]=[];
@@ -147,7 +155,7 @@
       const byNameLocal=name=>profileByName.get(String(name||'').trim().toLowerCase());
       let owner=item.owner_id||item.ownerId||byNameLocal(item.assigned);
       if(!owner&&['followups','visits','bookings'].includes(key)){
-        const lead=(db.leads||[]).find(x=>x.id===item.lead);
+        const lead=leadById.get(item.lead);
         owner=lead?.owner_id||lead?.ownerId||byNameLocal(lead?.assigned)||lead?.created_by;
       }
       return !!owner&&accessibleOwnerIds.has(owner);
@@ -156,6 +164,7 @@
       if(types[cached.key]&&cached.item&&visibleOwner(cached.key,cached.item)){
         const list=db[cached.key]||(db[cached.key]=[]);
         if(!list.some(x=>x.id===cached.item.id))list.push(cached.item);
+        if(cached.key==='leads')leadById.set(cached.item.id,cached.item);
       } else restored.push(cached);
     }
     const nextRestricted=[];
@@ -213,6 +222,7 @@
               const idx=dbIndex[key].get(row.id);
               if(idx!==undefined)db[key][idx]=payload;
               else{dbIndex[key].set(row.id,db[key].length);db[key].push(payload);}
+              if(key==='leads')leadById.set(row.id,payload);
               totalAdded++;
             }
             safeCacheSave(db);
