@@ -77,6 +77,11 @@ test('FCM dispatcher requires secret and bounded retry queue', () => {
   assert.match(delivery, /\.lt\("attempts",8\)/);
   assert.match(delivery, /FCM OAuth failed/);
   assert.match(delivery, /fcmStatus==="UNREGISTERED"/);
+  assert.match(delivery, /let processed=0,sent=0,failed=0,invalid=0/);
+  assert.match(delivery, /processed\+\+/);
+  assert.match(delivery, /error:deviceError/);
+  assert.match(delivery, /Device lookup failed/);
+  assert.match(delivery, /return reply\(\{processed,sent,failed,invalidTokensRevoked:invalid\}\)/);
   assert.doesNotMatch(delivery, /res\.status===404\|\|res\.status===400/);
 });
 
