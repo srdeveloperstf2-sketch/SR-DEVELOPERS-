@@ -55,7 +55,9 @@
   function writeDeleteQueue(items){localStorage.setItem(DELETE_QUEUE_KEY,JSON.stringify(items))}
   async function flushDeletes(){
     if(!ready||!client||!user)return;
-    const pending=readDeleteQueue();
+    // Legacy queued lead deletes must never be executed as hard deletes.
+    const pending=readDeleteQueue().filter(item=>item.key!=='leads');
+    writeDeleteQueue(pending);
     if(!pending.length)return;
     const remaining=[];
     for(const item of pending){
@@ -63,8 +65,6 @@
       if(!type||!item.id)continue;
       const {data:deletedRows,error}=await client.from('crm_records').delete().eq('id',item.id).eq('record_type',type).select('id');
       if(error){remaining.push(item);console.error('CRM cloud delete:',error.message);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:'Cloud delete failed: '+error.message}));continue;}
-      // PostgREST can return zero rows without an error when RLS blocks DELETE.
-      // Never clear the retry queue or report success unless the row is confirmed deleted.
       if(!Array.isArray(deletedRows)||!deletedRows.some(row=>row.id===item.id)){
         remaining.push(item);
         const message='Cloud delete was not confirmed for '+type+' '+item.id+'; check team DELETE permissions/RLS.';
@@ -76,8 +76,34 @@
     if(remaining.length)throw new Error('Some deleted records are waiting for cloud sync.');
     window.dispatchEvent(new CustomEvent('sr-cloud-delete-complete',{detail:{deleted:pending.length}}));
   }
+  async function archiveLead(id){
+    if(!ready||!client||!user)throw new Error('Cloud connection is not ready; lead archive was not saved.');
+    const {data:current,error:readError}=await client.from('crm_records').select('id,payload').eq('id',id).eq('record_type','lead').maybeSingle();
+    if(readError)throw new Error('Lead archive read failed: '+readError.message);
+    if(!current)throw new Error('Lead not found or you do not have permission to archive it.');
+    const actorName=profile?.full_name||profile?.employee_code||user.email||'CRM Staff';
+    const archivedPayload={...(current.payload||{}),_deleted:true,_deletedAt:new Date().toISOString(),_deletedBy:user.id,_deletedByName:actorName,_deletedByRole:profile?.role||'staff'};
+    const {data:updated,error}=await client.from('crm_records').update({payload:archivedPayload,updated_at:new Date().toISOString()}).eq('id',id).eq('record_type','lead').select('id');
+    if(error)throw new Error('Lead archive failed: '+error.message);
+    if(!Array.isArray(updated)||!updated.some(row=>row.id===id))throw new Error('Lead archive was not confirmed by the server (check UPDATE permissions/RLS).');
+    window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{id,payload:archivedPayload}}));
+    return {archived:true,payload:archivedPayload};
+  }
+  async function restoreLead(id){
+    if(!isAdmin())throw new Error('Only Admin can restore archived leads.');
+    const {data:current,error:readError}=await client.from('crm_records').select('id,payload').eq('id',id).eq('record_type','lead').maybeSingle();
+    if(readError)throw new Error('Archived lead read failed: '+readError.message);
+    if(!current)throw new Error('Archived lead not found.');
+    const payload={...(current.payload||{})};
+    ['_deleted','_deletedAt','_deletedBy','_deletedByName','_deletedByRole'].forEach(k=>delete payload[k]);
+    const {data:updated,error}=await client.from('crm_records').update({payload,updated_at:new Date().toISOString()}).eq('id',id).eq('record_type','lead').select('id');
+    if(error)throw new Error('Lead restore failed: '+error.message);
+    if(!Array.isArray(updated)||!updated.some(row=>row.id===id))throw new Error('Lead restore was not confirmed.');
+    return {restored:true,payload};
+  }
   async function deleteRecord(key,id){
     if(!types[key]||!id)return;
+    if(key==='leads')return await archiveLead(id);
     const pending=readDeleteQueue();
     if(!pending.some(x=>x.key===key&&x.id===id)){pending.push({key,id});writeDeleteQueue(pending);}
     if(!ready||!client||!user)return {queued:true};
@@ -127,6 +153,7 @@
     }
     if(!db || typeof db!=='object' || Array.isArray(db)) db={};
     for(const key of Object.keys(types)) if(!Array.isArray(db[key])) db[key]=[];
+    if(!Array.isArray(db.deletedLeads))db.deletedLeads=[];
     window.srDb=db;
     const seen=new Set();
     // Build per-collection ID indexes once. Repeated Array.findIndex() made
@@ -138,12 +165,18 @@
       const key=reverse[row.record_type];if(!key)continue;
       db[key]=db[key]||[];
       const payload={...row.payload,id:row.id,owner_id:row.owner_id,created_by:row.created_by};
+      if(key==='leads'&&payload._deleted===true){if(isAdmin()&&!db.deletedLeads.some(x=>x.id===row.id))db.deletedLeads.push(payload);seen.add(row.id);continue;}
       const idx=dbIndex[key].get(row.id);
       if(idx!==undefined)db[key][idx]=payload;
       else {dbIndex[key].set(row.id,db[key].length);db[key].push(payload);}
       seen.add(row.id);
     }
     for(const key of Object.keys(types))if(!Array.isArray(db[key]))db[key]=[];
+    if(!Array.isArray(db.deletedLeads))db.deletedLeads=[];
+    const cachedArchivedIds=new Set();
+    db.leads=(db.leads||[]).filter(item=>{if(item?._deleted===true){cachedArchivedIds.add(item.id);if(isAdmin()&&!db.deletedLeads.some(x=>x.id===item.id))db.deletedLeads.push(item);return false;}return true;});
+    if(!isAdmin())db.deletedLeads=[];
+    if(cachedArchivedIds.size)db.followups=(db.followups||[]).filter(item=>!cachedArchivedIds.has(item.lead));
     // Keep locally cached records from other reporting lines out of the active UI.
     // They are quarantined locally (not deleted) and restored automatically for Admin
     // or when the signed-in employee gains legitimate access later.
@@ -177,7 +210,7 @@
     }
     db._restrictedCache=[...restored,...nextRestricted];
     safeCacheSave(db);
-    window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;ready=true;window.srCloudReady=true;
+    window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudRestoreLead=restoreLead;ready=true;window.srCloudReady=true;
     try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes will retry:',err.message)}
     const loadedCount=data.length;
     // Do not hold the login screen open while uploading old local records.
@@ -213,6 +246,7 @@
             for(const row of (page||[])){
               const key=reverse[row.record_type];if(!key)continue;
               const payload={...row.payload,id:row.id,owner_id:row.owner_id,created_by:row.created_by};
+              if(key==='leads'&&payload._deleted===true){if(isAdmin()&&!db.deletedLeads.some(x=>x.id===row.id))db.deletedLeads.push(payload);continue;}
               if(!visibleOwner(key,payload)){
                 const stash=db._restrictedCache||(db._restrictedCache=[]);
                 if(!stash.some(x=>x.key===key&&x.item?.id===row.id))stash.push({key,item:payload});
