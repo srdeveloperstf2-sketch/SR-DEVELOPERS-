@@ -191,8 +191,8 @@ test('lead delete is a global soft archive; only Admin hydrates/restores archive
   assert.match(cloud, /async function archiveLead\(id\)/);
   assert.match(cloud, /rpc\('archive_crm_lead'/);
   assert.match(archiveMigration, /create or replace function public\.archive_crm_lead/);
-  assert.match(archiveMigration, /as \\$function\\$/);
-  assert.doesNotMatch(archiveMigration, /as \\$\\s/);
+  assert.match(archiveMigration, /as \$function\$/);
+  assert.doesNotMatch(archiveMigration, /as \$\s/);
   assert.match(cloud, /_deletedAt/);
   assert.match(cloud, /_deletedByName/);
   assert.match(cloud, /key==='leads'&&payload\._deleted===true/);
