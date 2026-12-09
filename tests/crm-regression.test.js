@@ -190,7 +190,7 @@ test('deleted leads are archived for admin and never hard-deleted by normal lead
   assert.match(cloud, /window\.srCloudListArchivedLeads=listArchivedLeads/);
   assert.match(cloud, /window\.srCloudRestoreArchivedLead=restoreArchivedLead/);
   assert.match(app, /window\.srRefreshArchivedLeads=async/);
-  assert.match(app, /window\.srRestoreArchivedLead=async/);
+  assert.doesNotMatch(app, /window\.srRestoreArchivedLead=async/);
   assert.match(app, /archivedLeadsPanel/);
 });
 
