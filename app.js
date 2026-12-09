@@ -134,22 +134,28 @@ window.srRefreshArchivedLeads=async()=>{
   window.srArchivedLeadCache=rows;
   box.innerHTML=rows.map(row=>{
    const lead=row.payload||{};
-   return '<div class="item"><b>'+esc(lead.name||'Unnamed Lead')+'</b><small>मोबाइल: '+esc(lead.phone||lead.mobile_number||'नहीं है')+' · Project: '+esc(lead.project||'—')+'</small><small>Deleted: '+esc(row.deleted_at?new Date(row.deleted_at).toLocaleString('en-IN'):'—')+'</small><button class="tiny secondary" onclick="srRestoreArchivedLead(\''+row.archive_id+'\')">Restore Lead</button></div>';
+   const deletedBy=row.deleted_by_name||row.deleted_by||'—';
+   return '<div class="item"><b>'+esc(lead.name||'Unnamed Lead')+'</b><small>मोबाइल: '+esc(lead.phone||lead.mobile_number||'नहीं है')+' · Project: '+esc(lead.project||'—')+'</small><small>Deleted: '+esc(row.deleted_at?new Date(row.deleted_at).toLocaleString('en-IN'):'—')+' · Deleted by: '+esc(deletedBy)+'</small></div>';
   }).join('')||'<p class="muted">Archive में कोई Deleted Lead नहीं है।</p>';
  }catch(err){box.innerHTML='<p class="muted">Archive load नहीं हुआ: '+esc(err.message||err)+'</p>';}
 };
-window.srRestoreArchivedLead=async archiveId=>{
- if(String(window.srCurrentProfile?.role||'').trim().toLowerCase()!=='admin'){alert('केवल Admin Lead restore कर सकता है।');return;}
- const row=window.srArchivedLeadCache.find(x=>x.archive_id===archiveId);
- if(!row){alert('Archived Lead नहीं मिली। Refresh करके दोबारा कोशिश करें।');return;}
- if(!confirm('इस Lead को Active Leads में वापस लाएँ?'))return;
- try{
-  await window.srCloudRestoreArchivedLead(archiveId);
-  const restored={...(row.payload||{}),id:row.record_id,owner_id:row.owner_id,created_by:row.created_by};
-  if(!db.leads.some(x=>x.id===restored.id))db.leads.push(restored);
-  save();render();await window.srRefreshArchivedLeads();
-  alert('Lead Active Leads में restore हो गई।');
- }catch(err){alert('Restore नहीं हुआ: '+(err.message||err));}
+window.srExportArchivedLeadsCsv=()=>{
+ const rows=window.srArchivedLeadCache||[];
+ if(!rows.length){alert('डाउनलोड करने के लिए Archive में कोई Lead नहीं है।');return;}
+ const headers=['Name','Mobile','WhatsApp','Project','Source','Budget','City','Address','Status','Priority','Lead Owner','Created By','Deleted By','Deleted At','Original Lead ID'];
+ const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const lines=[headers.map(cell).join(','),...rows.map(row=>{const l=row.payload||{};return [l.name,l.phone||l.mobile_number,l.whatsapp,l.project,l.source,l.budget,l.city,l.address,l.status,l.priority,l.assigned,l.created_by_name,row.deleted_by_name||row.deleted_by,row.deleted_at,row.record_id].map(cell).join(',');})];
+ const blob=new Blob(['\\uFEFF'+lines.join('\\r\\n')],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SR-CRM-Deleted-Leads-'+today()+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+};
+window.srPrintArchivedLeads=()=>{
+ const rows=window.srArchivedLeadCache||[];
+ if(!rows.length){alert('डाउनलोड करने के लिए Archive में कोई Lead नहीं है।');return;}
+ const escHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const body=rows.map((row,i)=>{const l=row.payload||{};return '<tr><td>'+(i+1)+'</td><td>'+escHtml(l.name)+'</td><td>'+escHtml(l.phone||l.mobile_number)+'</td><td>'+escHtml(l.project)+'</td><td>'+escHtml(row.deleted_by_name||row.deleted_by)+'</td><td>'+escHtml(row.deleted_at?new Date(row.deleted_at).toLocaleString('en-IN'):'')+'</td></tr>';}).join('');
+ const w=window.open('','_blank');if(!w){alert('Popup blocked है। Browser में Pop-ups allow करके फिर कोशिश करें।');return;}
+ w.document.write('<!doctype html><html lang="hi"><head><meta charset="utf-8"><title>Deleted Leads Archive</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#223}h1{font-size:22px}p{color:#555}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #bbb;padding:7px;text-align:left}th{background:#eaf2ed}@media print{button{display:none}}</style></head><body><h1>S.R. Developers CRM — Deleted Leads Archive</h1><p>Total: '+rows.length+' · Exported: '+escHtml(new Date().toLocaleString('en-IN'))+'</p><table><thead><tr><th>#</th><th>Name</th><th>Mobile</th><th>Project</th><th>Deleted By</th><th>Deleted At</th></tr></thead><tbody>'+body+'</tbody></table><script>window.onload=()=>window.print()<\\/script></body></html>');
+ w.document.close();
 };
 window.del=async(k,id)=>{if(!confirm('इस रिकॉर्ड को हटाएँ?'))return;if(k==='followups')cancelReminder('followup',id);if(k==='visits')cancelReminder('visit',id);db[k]=db[k].filter(x=>x.id!==id);save();render();if(window.srCloudDelete){try{await window.srCloudDelete(k,id);alert('रिकॉर्ड CRM Cloud से भी हट गया।')}catch(err){alert('रिकॉर्ड इस डिवाइस से हट गया, लेकिन Cloud Delete pending है: '+(err.message||err)+'. इंटरनेट चालू रखकर ऐप refresh करें।')}}};
 $('leadForm').onsubmit=e=>{
