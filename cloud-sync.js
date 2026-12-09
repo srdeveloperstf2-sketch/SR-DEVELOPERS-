@@ -146,6 +146,14 @@
     if(first.error){console.error(first.error);throw new Error('Cloud data load failed: '+first.error.message)}
     const data=[...(first.data||[])];
     const hasMorePages=data.length===pageSize;
+    // Fetch only archived lead IDs for every employee so stale device caches are hidden globally.
+    // Full archived lead payload remains visible only to Admin through crm_records RLS.
+    let archivedLeadIds=new Set();
+    if(typeof client.rpc==='function'){
+      const archivedResult=await client.rpc('get_archived_crm_lead_ids');
+      if(archivedResult.error)throw new Error('Archived lead visibility check failed: '+archivedResult.error.message);
+      archivedLeadIds=new Set((archivedResult.data||[]).map(row=>typeof row==='string'?row:row.id).filter(Boolean));
+    }
     // Recover safely if the app database was not attached to window before login.
     let db=window.srDb;
     if(!db || typeof db!=='object'){
@@ -173,7 +181,9 @@
     }
     for(const key of Object.keys(types))if(!Array.isArray(db[key]))db[key]=[];
     if(!Array.isArray(db.deletedLeads))db.deletedLeads=[];
-    const cachedArchivedIds=new Set();
+    const cachedArchivedIds=archivedLeadIds;
+    db.leads=(db.leads||[]).filter(item=>{if(archivedLeadIds.has(item.id)||item?._deleted===true){if(isAdmin()&&item?._deleted===true&&!db.deletedLeads.some(x=>x.id===item.id))db.deletedLeads.push(item);return false;}return true;});
+    db.followups=(db.followups||[]).filter(item=>!archivedLeadIds.has(item.lead));
     db.leads=(db.leads||[]).filter(item=>{if(item?._deleted===true){cachedArchivedIds.add(item.id);if(isAdmin()&&!db.deletedLeads.some(x=>x.id===item.id))db.deletedLeads.push(item);return false;}return true;});
     if(!isAdmin())db.deletedLeads=[];
     if(cachedArchivedIds.size)db.followups=(db.followups||[]).filter(item=>!cachedArchivedIds.has(item.lead));
