@@ -25,6 +25,8 @@
       for(const raw of (db[key]||[])){
         if(!raw.id)raw.id=uuid();
         const item=raw;
+        // Tombstones are authoritative across every sync path, not only background migration.
+        if(key==='leads'&&deletedLeadIds.has(item.id))continue;
         const ownerId=ownerFor(key,item,db);
         // Never try to upload another employee's locally cached records.
         // Supabase RLS allows only the signed-in user, Admin, or visible team owners.
@@ -212,6 +214,13 @@
     }catch(err){console.warn('Lead archive realtime listener unavailable; tombstones still sync on login:',err)}
     try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes will retry:',err.message)}
     const loadedCount=data.length;
+    // Ask PostgREST for an exact RLS-scoped count without transferring all rows.
+    try{
+      const {count,error:countError}=await client.from('crm_records').select('id',{count:'exact',head:true}).eq('record_type','lead');
+      if(countError)throw countError;
+      window.srCloudLeadCount=Number(count||0);
+      window.dispatchEvent(new CustomEvent('sr-cloud-lead-count',{detail:{count:window.srCloudLeadCount}}));
+    }catch(countErr){console.warn('Exact lead count unavailable; showing loaded count:',countErr.message)}
     // Do not hold the login screen open while uploading old local records.
     // Background migration is safe: only records owned by this user/Admin are queued.
     const backgroundUpload=async()=>{
