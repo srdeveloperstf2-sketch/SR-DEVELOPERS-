@@ -95,11 +95,18 @@
   }
   async function listArchivedLeads(){
     if(!ready||!client||!isAdmin())throw new Error('Admin access required');
-    const {data,error}=await client.from('crm_deleted_records')
-      .select('archive_id,record_id,payload,owner_id,created_by,deleted_by,deleted_at')
-      .eq('record_type','lead').order('deleted_at',{ascending:false}).limit(500);
-    if(error)throw error;
-    return data||[];
+    const all=[];const pageSize=500;let from=0;
+    while(true){
+      const {data,error}=await client.from('crm_deleted_records')
+        .select('archive_id,record_id,payload,owner_id,created_by,deleted_by,deleted_at')
+        .eq('record_type','lead').order('deleted_at',{ascending:false})
+        .range(from,from+pageSize-1);
+      if(error)throw error;
+      const page=data||[];all.push(...page);
+      if(page.length<pageSize)break;
+      from+=pageSize;
+    }
+    return all;
   }
   async function restoreArchivedLead(archiveId){
     if(!ready||!client||!isAdmin())throw new Error('Admin access required');
