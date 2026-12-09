@@ -4,7 +4,7 @@
   const client = window.supabase?.createClient?.(cfg.url, cfg.publishableKey, {
     auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, storageKey: "sr-developers-crm-auth" }
   });
-  let adminId = null, cancelled = false, rows = [];
+  let adminId = null, cancelled = false, rows = [], importSource = "HUDA Owner Database Import";
   const setStatus = (msg, error=false) => { $("importStatus").textContent=msg; $("importStatus").style.background=error?"#fff0f0":"#f4faf6"; };
   function parseCSV(text) {
     const out=[]; let row=[], field="", quoted=false;
@@ -38,9 +38,14 @@
     try{
       rows=parseCSV((await file.text()).replace(/^\uFEFF/,""));
       if(!rows.length)throw new Error("CSV खाली है।");
-      const required=["Name","Father","Permanent","Correspondence","PlotNumber","SectorId","SubCategoryCode","CategoryCode","OCIssueDate","POCIssueDate","MobileNumber","MobileNumber_Normalized","email"];
+      importSource=String(rows[0].CRM_Source||"HUDA Owner Database Import").trim();
+      if(!rows.every(r=>String(r.CRM_Source||importSource).trim()===importSource))throw new Error("एक CSV में अलग-अलग CRM_Source नहीं हो सकते।");
+      const hudaRequired=["Name","Father","Permanent","Correspondence","PlotNumber","SectorId","SubCategoryCode","CategoryCode","OCIssueDate","POCIssueDate","MobileNumber","MobileNumber_Normalized","email"];
+      const medicalRequired=["Name","Permanent","MobileNumber","MobileNumber_Normalized","CRM_Source","StoreName","Locality","SourceRecordNumber"];
+      const required=importSource==="Delhi NCR Medical Stores Contact List"?medicalRequired:hudaRequired;
       const missing=required.filter(k=>!(k in rows[0]));if(missing.length)throw new Error("CSV में जरूरी columns नहीं हैं: "+missing.join(", "));
-      $("totalRows").textContent=rows.length.toLocaleString("en-IN");setStatus("CSV तैयार है: "+rows.length.toLocaleString("en-IN")+" rows।");
+      if(!["HUDA Owner Database Import","Delhi NCR Medical Stores Contact List"].includes(importSource))throw new Error("यह CRM import source समर्थित नहीं है: "+importSource);
+      $("totalRows").textContent=rows.length.toLocaleString("en-IN");setStatus("CSV तैयार है: "+rows.length.toLocaleString("en-IN")+" rows · "+importSource);
       $("startImport").disabled=!adminId;
     }catch(err){rows=[];setStatus(err.message||"CSV पढ़ने में समस्या।",true);}
   });
@@ -60,7 +65,7 @@
         const response=await fetch(cfg.url+"/functions/v1/admin-huda-bulk-import",{
           method:"POST",
           headers:{"Content-Type":"application/json","apikey":cfg.publishableKey,"Authorization":"Bearer "+session.access_token},
-          body:JSON.stringify({source:"HUDA Owner Database Import",records:batch})
+          body:JSON.stringify({source:importSource,records:batch})
         });
         const result=await response.json().catch(()=>({error:"Invalid server response"}));
         if(!response.ok||!result.success)throw new Error(result.error||"Batch failed");
