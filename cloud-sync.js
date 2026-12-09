@@ -81,11 +81,10 @@
     const {data:current,error:readError}=await client.from('crm_records').select('id,payload').eq('id',id).eq('record_type','lead').maybeSingle();
     if(readError)throw new Error('Lead archive read failed: '+readError.message);
     if(!current)throw new Error('Lead not found or you do not have permission to archive it.');
-    const actorName=profile?.full_name||profile?.employee_code||user.email||'CRM Staff';
-    const archivedPayload={...(current.payload||{}),_deleted:true,_deletedAt:new Date().toISOString(),_deletedBy:user.id,_deletedByName:actorName,_deletedByRole:profile?.role||'staff'};
-    const {data:updated,error}=await client.from('crm_records').update({payload:archivedPayload,updated_at:new Date().toISOString()}).eq('id',id).eq('record_type','lead').select('id');
+    const {data:archived,error}=await client.rpc('archive_crm_lead',{target_id:id});
     if(error)throw new Error('Lead archive failed: '+error.message);
-    if(!Array.isArray(updated)||!updated.some(row=>row.id===id))throw new Error('Lead archive was not confirmed by the server (check UPDATE permissions/RLS).');
+    if(archived!==true)throw new Error('Lead archive was not confirmed by the server (check team ownership/RLS).');
+    const archivedPayload={...(current.payload||{}),_deleted:true,_deletedAt:new Date().toISOString(),_deletedBy:user.id,_deletedByName:profile?.full_name||profile?.employee_code||user.email||'CRM Staff',_deletedByRole:profile?.role||'staff'};
     window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{id,payload:archivedPayload}}));
     return {archived:true,payload:archivedPayload};
   }
