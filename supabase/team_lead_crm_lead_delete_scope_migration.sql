@@ -1,18 +1,4 @@
--- S.R. Developers CRM: allow reporting managers/team leaders to delete team-owned leads.
--- Source migration only. Review and verify backup/restore before applying to production.
-begin;
-
-drop policy if exists crm_records_delete_scope on public.crm_records;
-create policy crm_records_delete_scope on public.crm_records
-for delete to authenticated
-using (
-  public.is_admin()
-  or created_by=auth.uid()
-  or (
-    record_type='lead'
-    and owner_id is not null
-    and public.is_in_my_team(owner_id)
-  )
-);
-
-commit;
+-- SUPERSEDED: Do not apply this migration.
+-- Lead deletion is implemented by supabase/lead_soft_delete_archive_migration.sql
+-- using a global soft-delete flag, Admin-only archive access, and RLS filtering.
+-- This file is intentionally inert to prevent accidental hard-delete policy expansion.
