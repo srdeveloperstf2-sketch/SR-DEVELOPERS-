@@ -115,7 +115,7 @@ Deno.serve(async (req: Request) => {
     const now = new Date().toISOString();
     const message = {
       uid: messageUid,
-      direction: eventType === "message:received:new" ? "incoming" : "outgoing",
+      direction: fromMe || eventType === "message:sent:new" ? "outgoing" : "incoming",
       text, phone, chat_id: chatId,
       timestamp: String(first(data.timestamp, data.created_at, now)),
       sender_name: senderName,
