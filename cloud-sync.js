@@ -123,6 +123,15 @@
     // This avoids a slow unbounded response while preserving every visible CRM record.
     // Keep the login-critical request deliberately small. The remaining records
     // are hydrated after the app is usable, so large CRM histories cannot block login.
+    const deletedLeadIds=new Set();
+    for(let from=0;;from+=500){
+      const {data:deletedPage,error:deletedError}=await client.from('crm_record_tombstones')
+        .select('record_id,record_type').eq('record_type','lead')
+        .order('deleted_at',{ascending:true}).range(from,from+499);
+      if(deletedError)throw new Error('Cloud deleted-lead state load failed: '+deletedError.message);
+      for(const item of (deletedPage||[]))if(item.record_id)deletedLeadIds.add(item.record_id);
+      if((deletedPage||[]).length<500)break;
+    }
     const pageSize=250;
     const first=await client.from('crm_records').select('id,record_type,payload,owner_id,created_by,updated_at').order('id',{ascending:true}).range(0,pageSize-1);
     if(first.error){console.error(first.error);throw new Error('Cloud data load failed: '+first.error.message)}
@@ -184,6 +193,8 @@
       db[key]=keep;
     }
     db._restrictedCache=[...restored,...nextRestricted];
+    // Tombstones remove deleted leads from stale device caches before any background upsert.
+    if(deletedLeadIds.size)db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));
     safeCacheSave(db);
     window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;window.srCloudRestoreArchivedLead=restoreArchivedLead;ready=true;window.srCloudReady=true;
     try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes will retry:',err.message)}
