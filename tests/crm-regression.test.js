@@ -51,7 +51,7 @@ test('cloud sync cache quota failures do not abort initialization', async () => 
   class FakeCustomEvent{constructor(type,options={}){this.type=type;this.detail=options.detail}}
   vm.runInNewContext(cloud,{window,localStorage,CustomEvent:FakeCustomEvent,console,setTimeout(){return 0}});
   const client={from(table){
-    const q={select(){return q},eq(){return Promise.resolve({data:profiles,error:null,count:0})},in(){return Promise.resolve({data:[],error:null})},order(){return q},range(){return Promise.resolve({data:[],error:null})},upsert(){return Promise.resolve({error:null})},delete(){return q}};
+    const q={select(){return q},eq(){return q},in(){return Promise.resolve({data:[],error:null})},order(){return q},range(){return Promise.resolve({data:[],error:null})},upsert(){return Promise.resolve({error:null})},delete(){return q},then(resolve,reject){return Promise.resolve({data:profiles,error:null,count:0}).then(resolve,reject)}};
     return q;
   }};
   const result=await window.srCloudInit(client,{id:'test-user'},profiles[0]);
