@@ -44,7 +44,12 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SERVICE_ROLE_KEY");
     const resendKey = Deno.env.get("RESEND_API_KEY");
-    const from = Deno.env.get("REPORT_FROM_EMAIL") || "S.R. Developers CRM <onboarding@resend.dev>";
+    // Only use a custom sender after its domain has been verified in Resend.
+    // Gmail addresses cannot be used as sender domains in Resend.
+    const customSenderVerified = Deno.env.get("REPORT_FROM_DOMAIN_VERIFIED") === "true";
+    const from = customSenderVerified
+      ? (Deno.env.get("REPORT_FROM_EMAIL") || "S.R. Developers CRM <onboarding@resend.dev>")
+      : "S.R. Developers CRM <onboarding@resend.dev>";
     const to = Deno.env.get("ADMIN_REPORT_EMAIL") || "srdeveloperstf2@gmail.com";
     if (!supabaseUrl || !serviceKey || !resendKey) {
       return response({ error: "Missing required function secrets: Supabase URL/key or RESEND_API_KEY" }, 503);
