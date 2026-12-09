@@ -31,6 +31,15 @@ create table if not exists public.crm_record_tombstones (
 );
 create index if not exists crm_record_tombstones_type_idx
   on public.crm_record_tombstones(record_type, deleted_at desc);
+do $
+begin
+  if exists (select 1 from pg_publication where pubname='supabase_realtime')
+     and not exists (select 1 from pg_publication_tables
+       where pubname='supabase_realtime' and schemaname='public' and tablename='crm_record_tombstones') then
+    execute 'alter publication supabase_realtime add table public.crm_record_tombstones';
+  end if;
+end;
+$;
 alter table public.crm_record_tombstones enable row level security;
 drop policy if exists crm_record_tombstones_active_read on public.crm_record_tombstones;
 create policy crm_record_tombstones_active_read on public.crm_record_tombstones
