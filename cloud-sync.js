@@ -61,8 +61,16 @@
     for(const item of pending){
       const type=types[item.key];
       if(!type||!item.id)continue;
-      const {error}=await client.from('crm_records').delete().eq('id',item.id).eq('record_type',type);
-      if(error){remaining.push(item);console.error('CRM cloud delete:',error.message);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:'Cloud delete failed: '+error.message}));}
+      const {data:deletedRows,error}=await client.from('crm_records').delete().eq('id',item.id).eq('record_type',type).select('id');
+      if(error){remaining.push(item);console.error('CRM cloud delete:',error.message);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:'Cloud delete failed: '+error.message}));continue;}
+      // PostgREST can return zero rows without an error when RLS blocks DELETE.
+      // Never clear the retry queue or report success unless the row is confirmed deleted.
+      if(!Array.isArray(deletedRows)||!deletedRows.some(row=>row.id===item.id)){
+        remaining.push(item);
+        const message='Cloud delete was not confirmed for '+type+' '+item.id+'; check team DELETE permissions/RLS.';
+        console.error(message);
+        window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:message}));
+      }
     }
     writeDeleteQueue(remaining);
     if(remaining.length)throw new Error('Some deleted records are waiting for cloud sync.');
