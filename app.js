@@ -157,7 +157,27 @@ window.srPrintArchivedLeads=()=>{
  w.document.write('<!doctype html><html lang="hi"><head><meta charset="utf-8"><title>Deleted Leads Archive</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#223}h1{font-size:22px}p{color:#555}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #bbb;padding:7px;text-align:left}th{background:#eaf2ed}@media print{button{display:none}}</style></head><body><h1>S.R. Developers CRM — Deleted Leads Archive</h1><p>Total: '+rows.length+' · Exported: '+escHtml(new Date().toLocaleString('en-IN'))+'</p><table><thead><tr><th>#</th><th>Name</th><th>Mobile</th><th>Project</th><th>Deleted By</th><th>Deleted At</th></tr></thead><tbody>'+body+'</tbody></table><script>window.onload=()=>window.print()<\\/script></body></html>');
  w.document.close();
 };
-window.del=async(k,id)=>{if(!confirm('इस रिकॉर्ड को हटाएँ?'))return;if(k==='followups')cancelReminder('followup',id);if(k==='visits')cancelReminder('visit',id);db[k]=db[k].filter(x=>x.id!==id);save();render();if(window.srCloudDelete){try{await window.srCloudDelete(k,id);alert('रिकॉर्ड CRM Cloud से भी हट गया।')}catch(err){alert('रिकॉर्ड इस डिवाइस से हट गया, लेकिन Cloud Delete pending है: '+(err.message||err)+'. इंटरनेट चालू रखकर ऐप refresh करें।')}}};
+window.del=async(k,id)=>{
+ if(!confirm('इस रिकॉर्ड को हटाएँ?'))return;
+ const related=[];
+ if(k==='leads'){
+  for(const type of ['followups','visits','bookings','callLogs']){
+   const matches=(db[type]||[]).filter(x=>x.lead===id);
+   for(const item of matches){if(type==='followups')cancelReminder('followup',item.id);if(type==='visits')cancelReminder('visit',item.id);related.push({key:type,id:item.id});}
+   db[type]=(db[type]||[]).filter(x=>x.lead!==id);
+  }
+ }else if(k==='followups')cancelReminder('followup',id);
+ else if(k==='visits')cancelReminder('visit',id);
+ db[k]=(db[k]||[]).filter(x=>x.id!==id);
+ save();render();
+ if(window.srCloudDelete){
+  try{
+   for(const item of related)await window.srCloudDelete(item.key,item.id);
+   await window.srCloudDelete(k,id);
+   alert(k==='leads'?'Lead और उससे जुड़े Follow-up, Site Visit, Booking व Call Log हटाए गए।':'रिकॉर्ड CRM Cloud से भी हट गया।');
+  }catch(err){alert('डिवाइस से रिकॉर्ड हट गया, लेकिन Cloud Delete pending है: '+(err.message||err)+'. इंटरनेट चालू रखकर ऐप refresh करें।');}
+ }
+};
 $('leadForm').onsubmit=e=>{
  e.preventDefault();
  const actor=window.srCurrentProfile||{},directory=window.srEmployeeDirectory||[];
