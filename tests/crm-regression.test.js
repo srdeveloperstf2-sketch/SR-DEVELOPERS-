@@ -184,3 +184,14 @@ test('employee ID and designation are visible in session and staff directory', (
   assert.match(staff, /p\.designation/);
   assert.match(html, /Employee ID/);
 });
+
+
+test('team leads can delete team-owned cloud leads and cloud delete confirms RLS-visible deletion', () => {
+  const deleteMigration = read('supabase/team_lead_crm_lead_delete_scope_migration.sql');
+  assert.match(deleteMigration, /for delete to authenticated/i);
+  assert.match(deleteMigration, /record_type='lead'/);
+  assert.match(deleteMigration, /public\.is_in_my_team\(owner_id\)/);
+  assert.match(deleteMigration, /created_by=auth\.uid\(\)/);
+  assert.match(cloud, /\.delete\(\).*\.select\('id'\)/);
+  assert.match(cloud, /Cloud delete was not confirmed/);
+});
