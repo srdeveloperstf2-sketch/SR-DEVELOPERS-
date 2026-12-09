@@ -61,8 +61,10 @@
     for(const item of pending){
       const type=types[item.key];
       if(!type||!item.id)continue;
-      const {error}=await client.from('crm_records').delete().eq('id',item.id).eq('record_type',type);
-      if(error){remaining.push(item);console.error('CRM cloud delete:',error.message);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:'Cloud delete failed: '+error.message}));}
+      const result=item.key==='leads'
+        ? await client.rpc('archive_crm_record',{p_record_id:item.id,p_record_type:type})
+        : await client.from('crm_records').delete().eq('id',item.id).eq('record_type',type);
+      if(result.error){remaining.push(item);console.error('CRM cloud delete/archive:',result.error.message);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:'Cloud delete/archive failed: '+result.error.message}));}
     }
     writeDeleteQueue(remaining);
     if(remaining.length)throw new Error('Some deleted records are waiting for cloud sync.');
@@ -76,6 +78,20 @@
     const task=queue.catch(()=>{}).then(flushDeletes);
     queue=task;
     return await task;
+  }
+  async function listArchivedLeads(){
+    if(!ready||!client||!isAdmin())throw new Error('Admin access required');
+    const {data,error}=await client.from('crm_deleted_records')
+      .select('archive_id,record_id,payload,deleted_by,deleted_at')
+      .eq('record_type','lead').order('deleted_at',{ascending:false}).limit(500);
+    if(error)throw error;
+    return data||[];
+  }
+  async function restoreArchivedLead(archiveId){
+    if(!ready||!client||!isAdmin())throw new Error('Admin access required');
+    const {data,error}=await client.rpc('restore_crm_record',{p_archive_id:archiveId});
+    if(error)throw error;
+    return data;
   }
   async function init(supabase,userData,profileData){
     client=supabase;user=userData;profile=profileData;ready=false;
@@ -169,7 +185,7 @@
     }
     db._restrictedCache=[...restored,...nextRestricted];
     safeCacheSave(db);
-    window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;ready=true;window.srCloudReady=true;
+    window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;window.srCloudRestoreArchivedLead=restoreArchivedLead;ready=true;window.srCloudReady=true;
     try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes will retry:',err.message)}
     const loadedCount=data.length;
     // Do not hold the login screen open while uploading old local records.
