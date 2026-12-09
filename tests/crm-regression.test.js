@@ -35,7 +35,7 @@ test('cloud sync cache quota failures do not abort initialization', async () => 
   assert.match(cloud, /select\('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active'\)/);
   assert.match(cloud, /function safeCacheSave\(db\)\{try\{localStorage\.setItem/);
   assert.match(cloud, /CRM local cache save failed; cloud remains primary/);
-  assert.equal((cloud.match(/safeCacheSave\(db\);/g)||[]).length, 2);
+  assert.equal((cloud.match(/safeCacheSave\(db\);/g)||[]).length, 3);
 
   const events=[];
   const profiles=[{id:'test-user',full_name:'Test User',role:'sales_executive',is_active:true}];
@@ -178,6 +178,8 @@ test('deleted leads are archived for admin and never hard-deleted by normal lead
   assert.match(archive, /prevent_crm_record_tombstone_resurrection/);
   assert.match(cloud, /crm_record_tombstones/);
   assert.match(cloud, /deletedLeadIds\.has\(item\.id\)/);
+  assert.match(cloud, /postgres_changes/);
+  assert.match(cloud, /event\?\.eventType==='DELETE'/);
   assert.match(cloud, /postgres_changes/);
   assert.match(cloud, /event\?\.eventType==='DELETE'/);
   assert.match(archive, /create or replace function public\.restore_crm_record/);
