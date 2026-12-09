@@ -82,7 +82,7 @@
   async function listArchivedLeads(){
     if(!ready||!client||!isAdmin())throw new Error('Admin access required');
     const {data,error}=await client.from('crm_deleted_records')
-      .select('archive_id,record_id,payload,deleted_by,deleted_at')
+      .select('archive_id,record_id,payload,owner_id,created_by,deleted_by,deleted_at')
       .eq('record_type','lead').order('deleted_at',{ascending:false}).limit(500);
     if(error)throw error;
     return data||[];
