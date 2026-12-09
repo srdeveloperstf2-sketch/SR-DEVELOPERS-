@@ -1,0 +1,71 @@
+name: Encrypted Supabase database backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Daily at 02:15 IST (20:45 UTC previous day)
+    - cron: "45 20 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.63.0
+
+      - name: Validate backup secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL BACKUP_ENCRYPTION_PASSPHRASE; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing repository secret: $name"
+              exit 1
+            fi
+          done
+          if [ "${#BACKUP_ENCRYPTION_PASSPHRASE}" -lt 24 ]; then
+            echo "::error::BACKUP_ENCRYPTION_PASSPHRASE must be at least 24 characters."
+            exit 1
+          fi
+
+      - name: Create schema, roles and data dumps
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f data.sql --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          test -s roles.sql && test -s schema.sql && test -s data.sql
+          tar -czf sr-developers-db-backup.tar.gz roles.sql schema.sql data.sql
+          sha256sum sr-developers-db-backup.tar.gz > sr-developers-db-backup.sha256
+
+      - name: Encrypt backup before artifact upload
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" --symmetric --cipher-algo AES256 --output sr-developers-db-backup.tar.gz.gpg sr-developers-db-backup.tar.gz
+          test -s sr-developers-db-backup.tar.gz.gpg
+          rm -f roles.sql schema.sql data.sql sr-developers-db-backup.tar.gz
+
+      - name: Upload encrypted backup only
+        uses: actions/upload-artifact@v4
+        with:
+          name: sr-developers-encrypted-db-backup-${{ github.run_id }}
+          path: |
+            sr-developers-db-backup.tar.gz.gpg
+            sr-developers-db-backup.sha256
+          if-no-files-found: error
+          retention-days: 30
