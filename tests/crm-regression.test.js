@@ -186,12 +186,16 @@ test('employee ID and designation are visible in session and staff directory', (
 });
 
 
-test('team leads can delete team-owned cloud leads and cloud delete confirms RLS-visible deletion', () => {
-  const deleteMigration = read('supabase/team_lead_crm_lead_delete_scope_migration.sql');
-  assert.match(deleteMigration, /for delete to authenticated/i);
-  assert.match(deleteMigration, /record_type='lead'/);
-  assert.match(deleteMigration, /public\.is_in_my_team\(owner_id\)/);
-  assert.match(deleteMigration, /created_by=auth\.uid\(\)/);
-  assert.match(cloud, /\.delete\(\).*\.select\('id'\)/);
-  assert.match(cloud, /Cloud delete was not confirmed/);
+test('lead delete is a global soft archive; only Admin hydrates/restores archive and hard deletes are blocked for staff', () => {
+  const archiveMigration = read('supabase/lead_soft_delete_archive_migration.sql');
+  assert.match(cloud, /async function archiveLead\(id\)/);
+  assert.match(cloud, /_deletedAt/);
+  assert.match(cloud, /_deletedByName/);
+  assert.match(cloud, /key==='leads'&&payload\._deleted===true/);
+  assert.match(cloud, /window\.srCloudRestoreLead=restoreLead/);
+  assert.match(archiveMigration, /public\.is_archived_crm_lead/);
+  assert.match(archiveMigration, /record_type <> 'followup'/);
+  assert.match(archiveMigration, /using \(public\.is_admin\(\)\)/i);
+  assert.match(read('app.js'), /Deleted Leads Archive/);
+  assert.match(read('app.js'), /db\.leads\.some\(l=>l\.id===x\.lead\)/);
 });
