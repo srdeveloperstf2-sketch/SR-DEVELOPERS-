@@ -189,6 +189,8 @@ test('employee ID and designation are visible in session and staff directory', (
 test('lead delete is a global soft archive; only Admin hydrates/restores archive and hard deletes are blocked for staff', () => {
   const archiveMigration = read('supabase/lead_soft_delete_archive_migration.sql');
   assert.match(cloud, /async function archiveLead\(id\)/);
+  assert.match(cloud, /rpc\('archive_crm_lead'/);
+  assert.match(archiveMigration, /create or replace function public\.archive_crm_lead/);
   assert.match(cloud, /_deletedAt/);
   assert.match(cloud, /_deletedByName/);
   assert.match(cloud, /key==='leads'&&payload\._deleted===true/);
