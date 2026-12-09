@@ -1,0 +1,37 @@
+name: CRM PR Validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'app.js'
+      - 'cloud-sync.js'
+      - 'auth.js'
+      - 'notifications.js'
+      - 'staff-control.js'
+      - 'push-client.js'
+      - 'tests/**'
+      - 'supabase/**'
+      - '.github/workflows/crm-pr-validation.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check cloud-sync.js
+          node --check auth.js
+          node --check notifications.js
+          node --check staff-control.js
+          node --check push-client.js
+      - name: Run CRM regression tests
+        run: node --test tests/*.test.js

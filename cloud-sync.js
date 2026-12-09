@@ -25,6 +25,8 @@
       for(const raw of (db[key]||[])){
         if(!raw.id)raw.id=uuid();
         const item=raw;
+        // Tombstones are authoritative across every sync path, not only background migration.
+        if(key==='leads'&&deletedLeadIds.has(item.id))continue;
         const ownerId=ownerFor(key,item,db);
         // Never try to upload another employee's locally cached records.
         // Supabase RLS allows only the signed-in user, Admin, or visible team owners.
@@ -212,18 +214,41 @@
     }catch(err){console.warn('Lead archive realtime listener unavailable; tombstones still sync on login:',err)}
     try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes will retry:',err.message)}
     const loadedCount=data.length;
+    // Ask PostgREST for an exact RLS-scoped count without transferring all rows.
+    try{
+      const {count,error:countError}=await client.from('crm_records').select('id',{count:'exact',head:true}).eq('record_type','lead');
+      if(countError)throw countError;
+      window.srCloudLeadCount=Number(count||0);
+      window.dispatchEvent(new CustomEvent('sr-cloud-lead-count',{detail:{count:window.srCloudLeadCount}}));
+    }catch(countErr){console.warn('Exact lead count unavailable; showing loaded count:',countErr.message)}
     // Do not hold the login screen open while uploading old local records.
     // Background migration is safe: only records owned by this user/Admin are queued.
     const backgroundUpload=async()=>{
       const missing=[];let skippedLocal=0;
-      for(const [key,type] of Object.entries(types))for(const item of db[key]){
-        if(seen.has(item.id))continue;
+      // The first login page contains only 250 rows. Do not treat every locally
+      // cached row outside that page as missing: doing so re-upserts archived
+      // leads and can resurrect records that the user deliberately deleted.
+      const localIds=[...new Set(Object.keys(types).flatMap(key=>(db[key]||[]).map(item=>item?.id).filter(Boolean)))];
+      const remoteIds=new Set(seen);
+      for(let offset=0;offset<localIds.length;offset+=500){
+        const batch=localIds.slice(offset,offset+500);
+        const {data:existing,error:existingError}=await client.from('crm_records').select('id').in('id',batch);
+        if(existingError)throw new Error('Existing CRM record check failed: '+existingError.message);
+        for(const row of (existing||[]))remoteIds.add(row.id);
+      }
+      for(const [key,type] of Object.entries(types))for(const item of (db[key]||[])){
+        if(!item?.id)continue;
+        // A tombstone is authoritative. Never upload a stale local lead with
+        // the same ID, even when it is absent from crm_records.
+        if(key==='leads'&&deletedLeadIds.has(item.id)){skippedLocal++;continue;}
+        if(remoteIds.has(item.id))continue;
         const ownerId=ownerFor(key,item,db);
         if(!canWriteOwner(ownerId)||(item.created_by&&item.created_by!==user.id&&!isAdmin())){skippedLocal++;continue;}
         missing.push({id:item.id,record_type:type,payload:item,owner_id:ownerId,created_by:user.id,updated_at:new Date().toISOString()});
       }
-      if(missing.length){
-        const {error:upErr}=await client.from('crm_records').upsert(missing,{onConflict:'id'});
+      for(let offset=0;offset<missing.length;offset+=250){
+        const batch=missing.slice(offset,offset+250);
+        const {error:upErr}=await client.from('crm_records').upsert(batch,{onConflict:'id'});
         if(upErr) throw new Error('Local records background upload failed: '+upErr.message);
       }
       window.dispatchEvent(new CustomEvent('sr-cloud-background-sync',{detail:{uploaded:missing.length,skippedLocal}}));

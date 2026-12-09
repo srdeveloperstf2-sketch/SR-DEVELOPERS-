@@ -51,7 +51,7 @@ test('cloud sync cache quota failures do not abort initialization', async () => 
   class FakeCustomEvent{constructor(type,options={}){this.type=type;this.detail=options.detail}}
   vm.runInNewContext(cloud,{window,localStorage,CustomEvent:FakeCustomEvent,console,setTimeout(){return 0}});
   const client={from(table){
-    const q={select(){return q},eq(){return Promise.resolve({data:profiles,error:null})},order(){return q},range(){return Promise.resolve({data:[],error:null})},upsert(){return Promise.resolve({error:null})},delete(){return q}};
+    const q={select(){return q},eq(){return q},in(){return Promise.resolve({data:[],error:null})},order(){return q},range(){return Promise.resolve({data:[],error:null})},upsert(){return Promise.resolve({error:null})},delete(){return q},then(resolve,reject){return Promise.resolve({data:profiles,error:null,count:0}).then(resolve,reject)}};
     return q;
   }};
   const result=await window.srCloudInit(client,{id:'test-user'},profiles[0]);
@@ -178,6 +178,8 @@ test('deleted leads are archived for admin and never hard-deleted by normal lead
   assert.match(archive, /prevent_crm_record_tombstone_resurrection/);
   assert.match(cloud, /crm_record_tombstones/);
   assert.match(cloud, /deletedLeadIds\.has\(item\.id\)/);
+  assert.match(cloud, /key==='leads'&&deletedLeadIds\.has\(item\.id\)\)continue/);
+  assert.match(cloud, /count:'exact',head:true/);
   assert.match(cloud, /postgres_changes/);
   assert.match(cloud, /event\?\.eventType==='DELETE'/);
   assert.match(cloud, /postgres_changes/);
