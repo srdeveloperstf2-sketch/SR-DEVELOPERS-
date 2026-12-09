@@ -6,14 +6,14 @@ create or replace function public.is_archived_crm_lead(target_id text)
 returns boolean
 language sql stable security definer
 set search_path=public,auth
-as $$
+as $function$
   select exists (
     select 1 from public.crm_records r
     where r.id::text=target_id
       and r.record_type='lead'
       and coalesce((r.payload->>'_deleted')::boolean,false)=true
   );
-$$;
+$function$;
 
 revoke all on function public.is_archived_crm_lead(text) from public, anon;
 grant execute on function public.is_archived_crm_lead(text) to authenticated;
@@ -23,12 +23,12 @@ create or replace function public.get_archived_crm_lead_ids()
 returns table(id uuid)
 language sql stable security definer
 set search_path=public,auth
-as $
+as $function$
   select r.id
   from public.crm_records r
   where r.record_type='lead'
     and coalesce((r.payload->>'_deleted')::boolean,false)=true;
-$;
+$function$;
 revoke all on function public.get_archived_crm_lead_ids() from public, anon;
 grant execute on function public.get_archived_crm_lead_ids() to authenticated;
 
@@ -39,7 +39,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path=public,auth
-as $
+as $function$
 declare
   actor uuid := auth.uid();
   actor_name text;
@@ -73,7 +73,7 @@ begin
   get diagnostics changed = row_count;
   return changed=1;
 end;
-$;
+$function$;
 revoke all on function public.archive_crm_lead(uuid) from public, anon;
 grant execute on function public.archive_crm_lead(uuid) to authenticated;
 
