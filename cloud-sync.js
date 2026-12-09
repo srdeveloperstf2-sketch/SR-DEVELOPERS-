@@ -127,7 +127,7 @@
     for(let from=0;;from+=500){
       const {data:deletedPage,error:deletedError}=await client.from('crm_record_tombstones')
         .select('record_id,record_type').eq('record_type','lead')
-        .order('deleted_at',{ascending:true}).range(from,from+499);
+        .order('record_id',{ascending:true}).range(from,from+499);
       if(deletedError)throw new Error('Cloud deleted-lead state load failed: '+deletedError.message);
       for(const item of (deletedPage||[]))if(item.record_id)deletedLeadIds.add(item.record_id);
       if((deletedPage||[]).length<500)break;
