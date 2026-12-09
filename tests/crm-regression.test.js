@@ -184,3 +184,24 @@ test('employee ID and designation are visible in session and staff directory', (
   assert.match(staff, /p\.designation/);
   assert.match(html, /Employee ID/);
 });
+
+
+test('lead delete is a global soft archive; only Admin hydrates/restores archive and hard deletes are blocked for staff', () => {
+  const archiveMigration = read('supabase/lead_soft_delete_archive_migration.sql');
+  assert.match(cloud, /async function archiveLead\(id\)/);
+  assert.match(cloud, /rpc\('archive_crm_lead'/);
+  assert.match(archiveMigration, /create or replace function public\.archive_crm_lead/);
+  assert.match(archiveMigration, /as \$function\$/);
+  assert.doesNotMatch(archiveMigration, /as \$\s/);
+  assert.match(cloud, /_deletedAt/);
+  assert.match(cloud, /_deletedByName/);
+  assert.match(cloud, /key==='leads'&&payload\._deleted===true/);
+  assert.match(cloud, /window\.srCloudRestoreLead=restoreLead/);
+  assert.match(archiveMigration, /public\.is_archived_crm_lead/);
+  assert.match(archiveMigration, /get_archived_crm_lead_ids/);
+  assert.match(cloud, /client\.rpc\('get_archived_crm_lead_ids'\)/);
+  assert.match(archiveMigration, /record_type <> 'followup'/);
+  assert.match(archiveMigration, /using \(public\.is_admin\(\)\)/i);
+  assert.match(read('index.html'), /Deleted Leads Archive/);
+  assert.match(read('app.js'), /db\.leads\.some\(l=>l\.id===x\.lead\)/);
+});

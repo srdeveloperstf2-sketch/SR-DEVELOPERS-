@@ -1,0 +1,4 @@
+-- SUPERSEDED: Do not apply this migration.
+-- Lead deletion is implemented by supabase/lead_soft_delete_archive_migration.sql
+-- using a global soft-delete flag, Admin-only archive access, and RLS filtering.
+-- This file is intentionally inert to prevent accidental hard-delete policy expansion.
