@@ -1,7 +1,7 @@
 (() => {
   const types={leads:'lead',followups:'followup',visits:'visit',bookings:'booking',attendance:'attendance',callLogs:'call_log',inventory:'inventory',payments:'payment',partners:'partner',partnerPayouts:'partner_payout',messages:'message',resources:'resource'};
   const reverse=Object.fromEntries(Object.entries(types).map(([k,v])=>[v,k]));
-  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set();
+  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null;
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
   const normalize=(item)=>({...item,id:item.id||uuid()});
@@ -197,6 +197,18 @@
     if(deletedLeadIds.size)db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));
     safeCacheSave(db);
     window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;window.srCloudRestoreArchivedLead=restoreArchivedLead;ready=true;window.srCloudReady=true;
+    try{
+      if(tombstoneChannel)client.removeChannel(tombstoneChannel);
+      tombstoneChannel=client.channel('srcrm-lead-tombstones-'+user.id)
+        .on('postgres_changes',{event:'*',schema:'public',table:'crm_record_tombstones',filter:'record_type=eq.lead'},event=>{
+          const recordId=event?.new?.record_id||event?.old?.record_id;
+          if(!recordId)return;
+          db.leads=(db.leads||[]).filter(item=>item.id!==recordId);
+          safeCacheSave(db);
+          window.srRender?.();
+          window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{recordId}}));
+        }).subscribe();
+    }catch(err){console.warn('Lead archive realtime listener unavailable; tombstones still sync on login:',err)}
     try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes will retry:',err.message)}
     const loadedCount=data.length;
     // Do not hold the login screen open while uploading old local records.
