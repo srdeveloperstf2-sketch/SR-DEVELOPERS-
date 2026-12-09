@@ -201,6 +201,7 @@
       if(tombstoneChannel)client.removeChannel(tombstoneChannel);
       tombstoneChannel=client.channel('srcrm-lead-tombstones-'+user.id)
         .on('postgres_changes',{event:'*',schema:'public',table:'crm_record_tombstones',filter:'record_type=eq.lead'},event=>{
+          if(event?.eventType==='DELETE')return;
           const recordId=event?.new?.record_id||event?.old?.record_id;
           if(!recordId)return;
           db.leads=(db.leads||[]).filter(item=>item.id!==recordId);
