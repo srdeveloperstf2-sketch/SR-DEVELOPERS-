@@ -200,6 +200,6 @@ test('lead delete is a global soft archive; only Admin hydrates/restores archive
   assert.match(cloud, /client\.rpc\('get_archived_crm_lead_ids'\)/);
   assert.match(archiveMigration, /record_type <> 'followup'/);
   assert.match(archiveMigration, /using \(public\.is_admin\(\)\)/i);
-  assert.match(read('app.js'), /Deleted Leads Archive/);
+  assert.match(read('index.html'), /Deleted Leads Archive/);
   assert.match(read('app.js'), /db\.leads\.some\(l=>l\.id===x\.lead\)/);
 });
