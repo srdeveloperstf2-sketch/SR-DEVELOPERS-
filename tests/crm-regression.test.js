@@ -167,6 +167,23 @@ test('security-definer privilege hardening migration restricts public RPC and pr
 });
 
 
+
+test('deleted leads are archived for admin and never hard-deleted by normal lead removal', () => {
+  const archive = read('supabase/deleted_leads_archive_migration.sql');
+  const app = read('app.js');
+  assert.match(archive, /create table if not exists public\.crm_deleted_records/);
+  assert.match(archive, /public\.is_admin\(\)/);
+  assert.match(archive, /public\.is_in_my_team\(v_row\.owner_id\)/);
+  assert.match(archive, /create or replace function public\.restore_crm_record/);
+  assert.match(archive, /grant execute on function public\.restore_crm_record\(uuid\) to authenticated/);
+  assert.match(cloud, /client\.rpc\('archive_crm_record'/);
+  assert.match(cloud, /window\.srCloudListArchivedLeads=listArchivedLeads/);
+  assert.match(cloud, /window\.srCloudRestoreArchivedLead=restoreArchivedLead/);
+  assert.match(app, /window\.srRefreshArchivedLeads=async/);
+  assert.match(app, /window\.srRestoreArchivedLead=async/);
+  assert.match(app, /archivedLeadsPanel/);
+});
+
 test('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {
   assert.match(auth, /persistSession:true/);
   assert.match(auth, /autoRefreshToken:true/);
