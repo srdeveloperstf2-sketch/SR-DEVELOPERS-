@@ -45,7 +45,7 @@ drop policy if exists crm_record_tombstones_active_read on public.crm_record_tom
 create policy crm_record_tombstones_active_read on public.crm_record_tombstones
   for select to authenticated using (public.current_role() is not null);
 revoke all on public.crm_record_tombstones from anon, authenticated;
-grant select on public.crm_record_tombstones to authenticated;
+grant select (record_id, record_type) on public.crm_record_tombstones to authenticated;
 
 -- Even an already-open/stale device cannot upsert a lead after it was archived.
 create or replace function public.prevent_crm_record_tombstone_resurrection()
