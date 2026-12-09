@@ -1,7 +1,7 @@
 (() => {
   const types={leads:'lead',followups:'followup',visits:'visit',bookings:'booking',attendance:'attendance',callLogs:'call_log',inventory:'inventory',payments:'payment',partners:'partner',partnerPayouts:'partner_payout',messages:'message',resources:'resource'};
   const reverse=Object.fromEntries(Object.entries(types).map(([k,v])=>[v,k]));
-  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null;
+  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set();
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
   const normalize=(item)=>({...item,id:item.id||uuid()});
@@ -62,11 +62,23 @@
     const remaining=[];
     for(const item of pending){
       const type=types[item.key];
-      if(!type||!item.id)continue;
+      if(!type||!item.id){remaining.push(item);const message='Invalid pending CRM delete entry retained for repair.';console.error(message,item);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:message}));continue;}
       const result=item.key==='leads'
         ? await client.rpc('archive_crm_record',{p_record_id:item.id,p_record_type:type})
         : await client.from('crm_records').delete().eq('id',item.id).eq('record_type',type);
-      if(result.error){remaining.push(item);console.error('CRM cloud delete/archive:',result.error.message);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:'Cloud delete/archive failed: '+result.error.message}));}
+      if(result.error){remaining.push(item);console.error('CRM cloud delete/archive:',result.error.message);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:'Cloud delete/archive failed: '+result.error.message}));continue;}
+      if(item.key==='leads'&&!result.data){
+        const [{data:tombstone,error:tombstoneError},{data:archived,error:archiveError}]=await Promise.all([
+          client.from('crm_record_tombstones').select('record_id').eq('record_id',item.id).eq('record_type','lead').maybeSingle(),
+          client.from('crm_deleted_records').select('archive_id').eq('record_id',item.id).eq('record_type','lead').limit(1)
+        ]);
+        if(tombstoneError||archiveError||!tombstone||!archived?.length){
+          remaining.push(item);
+          const message='Cloud archive was not confirmed for lead '+item.id+'; delete remains queued.';
+          console.error(message,tombstoneError||archiveError||'No archive/tombstone found');
+          window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:message}));
+        }
+      }
     }
     writeDeleteQueue(remaining);
     if(remaining.length)throw new Error('Some deleted records are waiting for cloud sync.');
@@ -125,7 +137,7 @@
     // This avoids a slow unbounded response while preserving every visible CRM record.
     // Keep the login-critical request deliberately small. The remaining records
     // are hydrated after the app is usable, so large CRM histories cannot block login.
-    const deletedLeadIds=new Set();
+    deletedLeadIds=new Set();
     for(let from=0;;from+=500){
       const {data:deletedPage,error:deletedError}=await client.from('crm_record_tombstones')
         .select('record_id,record_type').eq('record_type','lead')
