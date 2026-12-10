@@ -239,3 +239,10 @@ test('Admin distribution is restricted to Admin-created, still Admin-owned, acti
   assert.match(app, /leadAssignedByLabel/);
   assert.match(app, /assignment_source:role==='admin'\?'admin_entry':'self_entry'/);
 });
+
+test('Admin distribution release refreshes app and service-worker caches', () => {
+  const html = read('index.html');
+  const sw = read('sw.js');
+  assert.match(html, /app\.js\?v=20261210-admin-dist1/);
+  assert.match(sw, /sr-crm-v49/);
+});
