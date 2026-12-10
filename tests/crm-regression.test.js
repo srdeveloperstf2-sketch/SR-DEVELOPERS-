@@ -233,6 +233,9 @@ test('Admin distribution is restricted to Admin-created, still Admin-owned, acti
   assert.match(distribution, /revoke all on function public\.distribute_admin_created_leads/);
   assert.match(app, /\.eq\('created_by',actor\.id\)\.eq\('owner_id',actor\.id\)/);
   assert.match(app, /rpc\('distribute_admin_created_leads'/);
+  assert.match(app, /crm_record_tombstones/);
+  assert.match(app, /crm_deleted_records/);
+  assert.match(app, /seenPhones/);
   assert.match(app, /leadAssignedByLabel/);
   assert.match(app, /assignment_source:role==='admin'\?'admin_entry':'self_entry'/);
 });
