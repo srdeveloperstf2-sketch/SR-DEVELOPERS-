@@ -117,8 +117,17 @@
   async function init(supabase,userData,profileData){
     client=supabase;user=userData;profile=profileData;ready=false;
     window.srCloudReady=false;
-    const {data:profiles,error:profilesError}=await client.from('profiles').select('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active').eq('is_active',true);
+    // Start independent login-critical reads together to avoid serial network round trips.
+    // Do not defer the complete tombstone set: it must be authoritative before local sync.
+    const [profilesResult,deletedFirst,first]=await Promise.all([
+      client.from('profiles').select('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active').eq('is_active',true),
+      client.from('crm_record_tombstones').select('record_id,record_type').eq('record_type','lead').order('record_id',{ascending:true}).range(0,499),
+      client.from('crm_records').select('id,record_type,payload,owner_id,created_by,updated_at').order('id',{ascending:true}).range(0,249)
+    ]);
+    const {data:profiles,error:profilesError}=profilesResult;
     if(profilesError) throw new Error('Staff directory load failed: '+profilesError.message);
+    if(deletedFirst.error) throw new Error('Cloud deleted-lead state load failed: '+deletedFirst.error.message);
+    if(first.error){console.error(first.error);throw new Error('Cloud data load failed: '+first.error.message)}
     profileByName=new Map((profiles||[]).map(p=>[String(p.full_name||'').trim().toLowerCase(),p.id]));
     window.srEmployeeDirectory=profiles||[];
     // Client writes are limited to self and the authenticated user's reporting tree.
@@ -145,17 +154,16 @@
     // Keep the login-critical request deliberately small. The remaining records
     // are hydrated after the app is usable, so large CRM histories cannot block login.
     deletedLeadIds=new Set();
-    for(let from=0;;from+=500){
-      const {data:deletedPage,error:deletedError}=await client.from('crm_record_tombstones')
-        .select('record_id,record_type').eq('record_type','lead')
-        .order('record_id',{ascending:true}).range(from,from+499);
-      if(deletedError)throw new Error('Cloud deleted-lead state load failed: '+deletedError.message);
-      for(const item of (deletedPage||[]))if(item.record_id)deletedLeadIds.add(item.record_id);
-      if((deletedPage||[]).length<500)break;
+    let deletedPage=deletedFirst.data||[];
+    for(const item of deletedPage)if(item.record_id)deletedLeadIds.add(item.record_id);
+    for(let from=500;deletedPage.length===500;from+=500){
+      const next=await client.from('crm_record_tombstones').select('record_id,record_type')
+        .eq('record_type','lead').order('record_id',{ascending:true}).range(from,from+499);
+      if(next.error)throw new Error('Cloud deleted-lead state load failed: '+next.error.message);
+      deletedPage=next.data||[];
+      for(const item of deletedPage)if(item.record_id)deletedLeadIds.add(item.record_id);
     }
     const pageSize=250;
-    const first=await client.from('crm_records').select('id,record_type,payload,owner_id,created_by,updated_at').order('id',{ascending:true}).range(0,pageSize-1);
-    if(first.error){console.error(first.error);throw new Error('Cloud data load failed: '+first.error.message)}
     const data=[...(first.data||[])];
     const hasMorePages=data.length===pageSize;
     // Recover safely if the app database was not attached to window before login.
@@ -231,15 +239,18 @@
           window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{recordId}}));
         }).subscribe();
     }catch(err){console.warn('Lead archive realtime listener unavailable; tombstones still sync on login:',err)}
-    try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes will retry:',err.message)}
+    // Deletes and exact counts are useful but not required to open the CRM.
+    // Run them after initialization so network latency cannot hold the login screen.
+    setTimeout(async()=>{
+      try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes will retry:',err.message)}
+      try{
+        const {count,error:countError}=await client.from('crm_records').select('id',{count:'exact',head:true}).eq('record_type','lead');
+        if(countError)throw countError;
+        window.srCloudLeadCount=Number(count||0);
+        window.dispatchEvent(new CustomEvent('sr-cloud-lead-count',{detail:{count:window.srCloudLeadCount}}));
+      }catch(countErr){console.warn('Exact lead count unavailable; showing loaded count:',countErr.message)}
+    },0);
     const loadedCount=data.length;
-    // Ask PostgREST for an exact RLS-scoped count without transferring all rows.
-    try{
-      const {count,error:countError}=await client.from('crm_records').select('id',{count:'exact',head:true}).eq('record_type','lead');
-      if(countError)throw countError;
-      window.srCloudLeadCount=Number(count||0);
-      window.dispatchEvent(new CustomEvent('sr-cloud-lead-count',{detail:{count:window.srCloudLeadCount}}));
-    }catch(countErr){console.warn('Exact lead count unavailable; showing loaded count:',countErr.message)}
     // Do not hold the login screen open while uploading old local records.
     // Background migration is safe: only records owned by this user/Admin are queued.
     const backgroundUpload=async()=>{
