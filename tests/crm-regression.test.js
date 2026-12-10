@@ -233,7 +233,7 @@ test('notifications suppress rows associated with deleted lead IDs', () => {
 
 test('deleted parent leads are excluded from every child-record cloud sync path', () => {
   for (const key of ['followups', 'visits', 'bookings']) {
-    assert.match(cloud, new RegExp(`key==='\${key}'&&deletedLeadIds.has\\(item.lead\\)`));
+    assert.match(cloud, new RegExp("key==="+JSON.stringify(key)+"&&deletedLeadIds\\.has\\(item\\.lead\\)"));
   }
   assert.match(cloud, /deletedLeadIds\.has\(item\.lead\)/);
   assert.match(cloud, /deletedLeadIds\.has\(row\.payload\.lead\)/);
