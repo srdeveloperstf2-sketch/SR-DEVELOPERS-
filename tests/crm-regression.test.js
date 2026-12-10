@@ -229,3 +229,26 @@ test('notifications suppress rows associated with deleted lead IDs', () => {
   const notifications = read('notifications.js');
   assert.match(notifications, /deletedLeadIds|isDeletedLead|crm_record_tombstones/);
 });
+
+
+test('deleted parent leads are excluded from every child-record cloud sync path', () => {
+  for (const key of ['followups', 'visits', 'bookings']) {
+    assert.match(cloud, new RegExp(`key==='\${key}'&&deletedLeadIds.has\\(item.lead\\)`));
+  }
+  assert.match(cloud, /deletedLeadIds\.has\(item\.lead\)/);
+  assert.match(cloud, /deletedLeadIds\.has\(row\.payload\.lead\)/);
+});
+
+test('notifications linked to archived leads are suppressed before display and alert', () => {
+  const notifications = read('notifications.js');
+  assert.match(notifications, /crm_record_tombstones/);
+  assert.match(notifications, /deletedLeadIds|archivedLeadIds/);
+  assert.match(notifications, /filter.*deleted|deleted.*filter/is);
+});
+
+test('browser fallback reminders can be cancelled when a lead is archived', () => {
+  const app = read('app.js');
+  assert.match(app, /clearTimeout/);
+  assert.match(app, /pendingReminderTimers|reminderTimers/);
+  assert.match(app, /cancelReminder/);
+});
