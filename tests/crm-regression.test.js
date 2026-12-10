@@ -211,3 +211,11 @@ test('employee ID and designation are visible in session and staff directory', (
   assert.match(staff, /p\.designation/);
   assert.match(html, /Employee ID/);
 });
+
+test('login-critical cloud reads run in parallel and nonessential work is deferred', () => {
+  const initStart=cloud.indexOf('const [profilesResult,deletedFirst,first]=await Promise.all([');
+  assert.ok(initStart>=0,'profiles, tombstones and first CRM page should load concurrently');
+  assert.match(cloud,/const \[profilesResult,deletedFirst,first\]=await Promise\.all\(\[/);
+  assert.match(cloud,/setTimeout\(async\(\)=>\{\s*try\{await flushDeletes\(\)\}/);
+  assert.ok(cloud.indexOf('setTimeout(async()=>{\\n      try{await flushDeletes') < cloud.indexOf('const loadedCount=data.length'));
+});
