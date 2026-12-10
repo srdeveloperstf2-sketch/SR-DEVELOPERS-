@@ -219,3 +219,15 @@ test('login-critical cloud reads run in parallel and nonessential work is deferr
   assert.match(cloud,/setTimeout\(async\(\)=>\{\s*try\{await flushDeletes\(\)\}/);
   assert.ok(cloud.indexOf('setTimeout(async()=>{\\n      try{await flushDeletes') < cloud.indexOf('const loadedCount=data.length'));
 });
+
+
+test('tombstoned leads suppress all linked child activity from cloud sync', () => {
+  // A deleted parent lead must not leave follow-ups, visits, or bookings
+  // eligible for upsert after a cache refresh or on another device.
+  assert.match(cloud, /\['followups','visits','bookings'\]\.includes\(key\)[\s\S]{0,180}deletedLeadIds\.has\(item\.lead\)/);
+});
+
+test('notification rows linked to archived leads are suppressed before display', () => {
+  const notifications = read('notifications.js');
+  assert.match(notifications, /deletedLeadIds|isLeadArchived|isLeadDeleted|crm_record_tombstones/);
+});
