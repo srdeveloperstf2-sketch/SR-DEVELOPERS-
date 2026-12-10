@@ -28,7 +28,7 @@ begin
      or array_position(p_lead_ids, null) is not null then
     raise exception 'Select between 1 and 500 valid leads';
   end if;
-  if cardinality(p_lead_ids) <> (select count(distinct x) from unnest(p_lead_ids) as x) then
+  if cardinality(p_lead_ids) <> (select count(distinct u.id) from unnest(p_lead_ids) as u(id)) then
     raise exception 'Duplicate lead IDs are not allowed in one distribution';
   end if;
 
@@ -43,7 +43,7 @@ begin
   end if;
 
   -- Lock and validate every row. An employee-created lead can never pass this gate.
-  select count(*) into v_count
+  perform r.id
   from public.crm_records r
   where r.id = any(p_lead_ids)
     and r.record_type = 'lead'
@@ -57,7 +57,23 @@ begin
       select 1 from public.crm_deleted_records d
       where d.record_id = r.id and d.record_type = 'lead'
     )
+  order by r.id
   for update;
+
+  select count(*) into v_count
+  from public.crm_records r
+  where r.id = any(p_lead_ids)
+    and r.record_type = 'lead'
+    and r.created_by = v_admin_id
+    and r.owner_id = v_admin_id
+    and not exists (
+      select 1 from public.crm_record_tombstones t
+      where t.record_id = r.id and t.record_type = 'lead'
+    )
+    and not exists (
+      select 1 from public.crm_deleted_records d
+      where d.record_id = r.id and d.record_type = 'lead'
+    );
   if v_count <> cardinality(p_lead_ids) then
     raise exception 'One or more leads are not Admin-created, are already assigned, deleted, or unavailable. Nothing was distributed.';
   end if;
