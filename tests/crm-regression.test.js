@@ -184,11 +184,11 @@ test('deleted leads are archived for admin and never hard-deleted by normal lead
   assert.match(cloud, /event\?\.eventType==='DELETE'/);
   assert.match(cloud, /postgres_changes/);
   assert.match(cloud, /event\?\.eventType==='DELETE'/);
-  assert.match(archive, /create or replace function public\.restore_crm_record/);
-  assert.match(archive, /grant execute on function public\.restore_crm_record\(uuid\) to authenticated/);
+  assert.doesNotMatch(archive, /create or replace function public\.restore_crm_record/);
+  assert.doesNotMatch(archive, /grant execute on function public\.restore_crm_record\(uuid\) to authenticated/);
   assert.match(cloud, /client\.rpc\('archive_crm_record'/);
   assert.match(cloud, /window\.srCloudListArchivedLeads=listArchivedLeads/);
-  assert.match(cloud, /window\.srCloudRestoreArchivedLead=restoreArchivedLead/);
+  assert.doesNotMatch(cloud, /restoreArchivedLead|srCloudRestoreArchivedLead/);
   assert.match(app, /window\.srRefreshArchivedLeads=async/);
   assert.doesNotMatch(app, /window\.srRestoreArchivedLead=async/);
   assert.match(app, /archivedLeadsPanel/);
@@ -218,4 +218,14 @@ test('login-critical cloud reads run in parallel and nonessential work is deferr
   assert.match(cloud,/const \[profilesResult,deletedFirst,first\]=await Promise\.all\(\[/);
   assert.match(cloud,/setTimeout\(async\(\)=>\{\s*try\{await flushDeletes\(\)\}/);
   assert.ok(cloud.indexOf('setTimeout(async()=>{\\n      try{await flushDeletes') < cloud.indexOf('const loadedCount=data.length'));
+});
+
+
+test('deleted parent leads are excluded from child-record cloud upserts', () => {
+  assert.match(cloud, /deletedLeadIds\.has\(item\.lead\)/);
+});
+
+test('notifications suppress rows associated with deleted lead IDs', () => {
+  const notifications = read('notifications.js');
+  assert.match(notifications, /deletedLeadIds|isDeletedLead|crm_record_tombstones/);
 });
