@@ -236,6 +236,7 @@ test('Admin distribution is restricted to Admin-created, still Admin-owned, acti
   assert.match(app, /crm_record_tombstones/);
   assert.match(app, /crm_deleted_records/);
   assert.match(app, /seenPhones/);
+  assert.match(app, /replace\(\/\\D\/g/);
   assert.match(app, /leadAssignedByLabel/);
   assert.match(app, /assignment_source:role==='admin'\?'admin_entry':'self_entry'/);
 });
