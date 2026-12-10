@@ -233,7 +233,7 @@ async function distributeAdminCreatedLeads(){
   const seenPhones=new Set(),ids=[];
   for(const row of candidateResult.data||[]){
    if(row.created_by!==actor.id||row.owner_id!==actor.id||blockedIds.has(row.id))continue;
-   const digits=String(row.payload?.phone||row.payload?.mobile_number||'').replace(/\\D/g,'');
+   const digits=String(row.payload?.phone||row.payload?.mobile_number||'').replace(/\D/g,'');
    const phone=digits.slice(-10);
    if(phone&&seenPhones.has(phone))continue;
    if(phone)seenPhones.add(phone);
