@@ -219,11 +219,27 @@ async function distributeAdminCreatedLeads(){
  if(!Number.isInteger(quantity)||quantity<1||quantity>500){status.textContent='1 से 500 के बीच संख्या भरें।';return;}
  button.disabled=true;button.textContent='Leads जाँची जा रही हैं…';status.textContent='Admin द्वारा बनाई गई, अभी Admin के पास मौजूद Leads ही चुनी जा रही हैं…';
  try{
-  const {data:candidates,error:readError}=await client.from('crm_records').select('id,created_by,owner_id')
-   .eq('record_type','lead').eq('created_by',actor.id).eq('owner_id',actor.id)
-   .order('updated_at',{ascending:true}).limit(quantity);
-  if(readError)throw readError;
-  const ids=(candidates||[]).filter(x=>x.created_by===actor.id&&x.owner_id===actor.id).map(x=>x.id);
+  const [candidateResult,tombstoneResult,archiveResult]=await Promise.all([
+   client.from('crm_records').select('id,created_by,owner_id,payload')
+    .eq('record_type','lead').eq('created_by',actor.id).eq('owner_id',actor.id)
+    .order('updated_at',{ascending:true}).limit(5000),
+   client.from('crm_record_tombstones').select('record_id').eq('record_type','lead'),
+   client.from('crm_deleted_records').select('record_id').eq('record_type','lead')
+  ]);
+  if(candidateResult.error)throw candidateResult.error;
+  if(tombstoneResult.error)throw tombstoneResult.error;
+  if(archiveResult.error)throw archiveResult.error;
+  const blockedIds=new Set([...(tombstoneResult.data||[]).map(x=>x.record_id),...(archiveResult.data||[]).map(x=>x.record_id)]);
+  const seenPhones=new Set(),ids=[];
+  for(const row of candidateResult.data||[]){
+   if(row.created_by!==actor.id||row.owner_id!==actor.id||blockedIds.has(row.id))continue;
+   const digits=String(row.payload?.phone||row.payload?.mobile_number||'').replace(/\\D/g,'');
+   const phone=digits.slice(-10);
+   if(phone&&seenPhones.has(phone))continue;
+   if(phone)seenPhones.add(phone);
+   ids.push(row.id);
+   if(ids.length>=quantity)break;
+  }
   if(!ids.length)throw new Error('Admin की अपनी बाँटने योग्य Leads नहीं मिलीं। Employee की Leads को छुआ नहीं गया।');
   status.textContent=ids.length+' eligible Admin Leads मिलीं। Duplicate और ownership की अंतिम जाँच server पर होगी…';
   const {data,error}=await client.rpc('distribute_admin_created_leads',{p_lead_ids:ids,p_employee_id:target.id});
