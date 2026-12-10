@@ -219,3 +219,20 @@ test('login-critical cloud reads run in parallel and nonessential work is deferr
   assert.match(cloud,/setTimeout\(async\(\)=>\{\s*try\{await flushDeletes\(\)\}/);
   assert.ok(cloud.indexOf('setTimeout(async()=>{\\n      try{await flushDeletes') < cloud.indexOf('const loadedCount=data.length'));
 });
+
+test('Admin distribution is restricted to Admin-created, still Admin-owned, active unique leads', () => {
+  const distribution = read('supabase/admin_owned_lead_distribution_migration.sql');
+  const app = read('app.js');
+  assert.match(distribution, /public\.is_admin\(\)/);
+  assert.match(distribution, /r\.created_by = v_admin_id/);
+  assert.match(distribution, /r\.owner_id = v_admin_id/);
+  assert.match(distribution, /crm_record_tombstones/);
+  assert.match(distribution, /crm_deleted_records/);
+  assert.match(distribution, /Duplicate mobile number detected/);
+  assert.match(distribution, /assigned_by_name/);
+  assert.match(distribution, /revoke all on function public\.distribute_admin_created_leads/);
+  assert.match(app, /\.eq\('created_by',actor\.id\)\.eq\('owner_id',actor\.id\)/);
+  assert.match(app, /rpc\('distribute_admin_created_leads'/);
+  assert.match(app, /leadAssignedByLabel/);
+  assert.match(app, /assignment_source:role==='admin'\?'admin_entry':'self_entry'/);
+});
