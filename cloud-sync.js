@@ -108,12 +108,6 @@
     }
     return all;
   }
-  async function restoreArchivedLead(archiveId){
-    if(!ready||!client||!isAdmin())throw new Error('Admin access required');
-    const {data,error}=await client.rpc('restore_crm_record',{p_archive_id:archiveId});
-    if(error)throw error;
-    return data;
-  }
   async function init(supabase,userData,profileData){
     client=supabase;user=userData;profile=profileData;ready=false;
     window.srCloudReady=false;
@@ -225,7 +219,7 @@
     // Tombstones remove deleted leads from stale device caches before any background upsert.
     if(deletedLeadIds.size)db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));
     safeCacheSave(db);
-    window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;window.srCloudRestoreArchivedLead=restoreArchivedLead;ready=true;window.srCloudReady=true;
+    window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;ready=true;window.srCloudReady=true;
     try{
       if(tombstoneChannel)client.removeChannel(tombstoneChannel);
       tombstoneChannel=client.channel('srcrm-lead-tombstones-'+user.id)
