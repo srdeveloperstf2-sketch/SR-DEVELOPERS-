@@ -169,8 +169,14 @@
       setState('Cloud sync जुड़ा है · '+sync.loaded+' जरूरी रिकॉर्ड तुरंत लोड · '+(sync.backgroundLoading?'बाकी डेटा background में लोड हो रहा है':'सभी रिकॉर्ड लोड')+' · '+sync.uploaded+' अपलोड'+(sync.skippedLocal?' · '+sync.skippedLocal+' दूसरे Staff के Local रिकॉर्ड सुरक्षा के कारण रोके गए':''));
       // showApp already emitted sr-auth-ready once; do not trigger native plugins twice.
     } catch(syncError) {
-      showGate();
-      setState('Cloud Sync शुरू नहीं हुआ: '+(syncError?.message||String(syncError))+' — Admin से संपर्क करें।',true);
+      // A transient Cloud Sync/database timeout must not be treated as an
+      // authentication failure. Keep the verified Supabase session alive and
+      // open the CRM shell; show a clear degraded-sync warning for retry.
+      // Never sign the user out merely because CRM data hydration failed.
+      window.srCloudReady=false;
+      showApp(session.user,data);
+      setState('आपका Login सुरक्षित है, लेकिन Cloud Sync अभी धीमा/अनुपलब्ध है: '+(syncError?.message||String(syncError))+'। कृपया नेटवर्क उपलब्ध होने पर Sync दोबारा करें; Admin को सूचना दी गई है।',true);
+      window.dispatchEvent(new CustomEvent('sr-cloud-init-failed',{detail:{message:syncError?.message||String(syncError)}}));
     }
     })();
     try { return await verificationInFlight; }
