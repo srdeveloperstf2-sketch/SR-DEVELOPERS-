@@ -4,6 +4,12 @@
   let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set();
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
+  function purgeDeletedLeadChildren(db){
+    const deleted=deletedLeadIds;
+    for(const key of ['followups','visits','bookings','callLogs']){
+      if(Array.isArray(db[key]))db[key]=db[key].filter(item=>!deleted.has(item?.lead));
+    }
+  }
   const normalize=(item)=>({...item,id:item.id||uuid()});
   function ownerFor(key,item,db){
     const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
@@ -26,7 +32,7 @@
         if(!raw.id)raw.id=uuid();
         const item=raw;
         // Tombstones are authoritative across every sync path, not only background migration.
-        if(key==='leads'&&deletedLeadIds.has(item.id))continue;
+        if((key==='leads'&&deletedLeadIds.has(item.id))||(['followups','visits','bookings','callLogs'].includes(key)&&deletedLeadIds.has(item.lead)))continue;
         const ownerId=ownerFor(key,item,db);
         // Never try to upload another employee's locally cached records.
         // Supabase RLS allows only the signed-in user, Admin, or visible team owners.
@@ -107,12 +113,6 @@
       from+=pageSize;
     }
     return all;
-  }
-  async function restoreArchivedLead(archiveId){
-    if(!ready||!client||!isAdmin())throw new Error('Admin access required');
-    const {data,error}=await client.rpc('restore_crm_record',{p_archive_id:archiveId});
-    if(error)throw error;
-    return data;
   }
   async function init(supabase,userData,profileData){
     client=supabase;user=userData;profile=profileData;ready=false;
@@ -223,9 +223,9 @@
     }
     db._restrictedCache=[...restored,...nextRestricted];
     // Tombstones remove deleted leads from stale device caches before any background upsert.
-    if(deletedLeadIds.size)db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));
+    if(deletedLeadIds.size){db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));purgeDeletedLeadChildren(db);}
     safeCacheSave(db);
-    window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;window.srCloudRestoreArchivedLead=restoreArchivedLead;ready=true;window.srCloudReady=true;
+    window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;ready=true;window.srCloudReady=true;
     try{
       if(tombstoneChannel)client.removeChannel(tombstoneChannel);
       tombstoneChannel=client.channel('srcrm-lead-tombstones-'+user.id)
@@ -233,7 +233,9 @@
           if(event?.eventType==='DELETE')return;
           const recordId=event?.new?.record_id||event?.old?.record_id;
           if(!recordId)return;
+          deletedLeadIds.add(recordId);
           db.leads=(db.leads||[]).filter(item=>item.id!==recordId);
+          purgeDeletedLeadChildren(db);
           safeCacheSave(db);
           window.srRender?.();
           window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{recordId}}));
@@ -300,6 +302,7 @@
             for(const row of (page||[])){
               const key=reverse[row.record_type];if(!key)continue;
               const payload={...row.payload,id:row.id,owner_id:row.owner_id,created_by:row.created_by};
+              if((key==='leads'&&deletedLeadIds.has(payload.id))||(['followups','visits','bookings','callLogs'].includes(key)&&deletedLeadIds.has(payload.lead)))continue;
               if(!visibleOwner(key,payload)){
                 const stash=db._restrictedCache||(db._restrictedCache=[]);
                 if(!stash.some(x=>x.key===key&&x.item?.id===row.id))stash.push({key,item:payload});
@@ -310,6 +313,7 @@
               else{dbIndex[key].set(row.id,db[key].length);db[key].push(payload);}
               totalAdded++;
             }
+            purgeDeletedLeadChildren(db);
             safeCacheSave(db);
             window.srRender?.();
             window.dispatchEvent(new CustomEvent('sr-cloud-progress',{detail:{loaded:loadedCount+totalAdded,totalAdded}}));
