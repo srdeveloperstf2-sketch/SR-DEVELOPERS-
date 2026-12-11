@@ -239,3 +239,14 @@ test('login-critical cloud reads run in parallel and nonessential work is deferr
   assert.match(cloud,/setTimeout\(async\(\)=>\{\s*try\{await flushDeletes\(\)\}/);
   assert.ok(cloud.indexOf('setTimeout(async()=>{\\n      try{await flushDeletes') < cloud.indexOf('const loadedCount=data.length'));
 });
+
+
+test('morning summary excludes archived leads and their child activities', () => {
+  const app = read('app.js');
+  const start = app.indexOf('async function scheduleMorningSummary');
+  const end = app.indexOf('function contactActions', start);
+  assert.ok(start >= 0 && end > start, 'morning summary function should be present');
+  const summary = app.slice(start, end);
+  assert.match(summary, /isLeadDeleted|isArchivedLead|deletedLeadIds/,
+    'summary must consult authoritative deleted-lead state before collecting leads and activities');
+});
