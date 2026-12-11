@@ -377,6 +377,26 @@
   });
 
   client.auth.getSession().then(({data})=>{if(!passwordRecoveryMode) verifySession(data.session);});
+  // Remember only the employee identifier on this device. Never store a
+  // plaintext password in localStorage; use the browser/Android password manager.
+  const rememberedLoginId=localStorage.getItem('srcrm_remembered_login_id')||'';
+  const loginIdInput=document.getElementById('loginEmail');
+  const rememberLoginId=document.getElementById('rememberLoginId');
+  if(loginIdInput&&rememberLoginId&&rememberedLoginId){
+    loginIdInput.value=rememberedLoginId;
+    rememberLoginId.checked=true;
+  }
+  if(loginIdInput&&rememberLoginId){
+    const saveLoginId=()=>{
+      if(rememberLoginId.checked){
+        const value=loginIdInput.value.trim();
+        if(value)localStorage.setItem('srcrm_remembered_login_id',value);
+      }else localStorage.removeItem('srcrm_remembered_login_id');
+    };
+    loginIdInput.addEventListener('change',saveLoginId);
+    rememberLoginId.addEventListener('change',saveLoginId);
+  }
+
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     btn.disabled=true; btn.textContent='लॉगिन हो रहा है…'; setState('आपकी जानकारी जाँची जा रही है।');
