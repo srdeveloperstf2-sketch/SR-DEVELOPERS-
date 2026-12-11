@@ -107,8 +107,21 @@ jobs:
             echo "::error::Decoded Android keystore is empty"
             exit 1
           fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/sr-developers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+            echo "::error::Keystore file decoded, but ANDROID_KEYSTORE_PASSWORD is incorrect for this file. Update the password secret to match this exact keystore."
+            exit 1
+          fi
           if ! keytool -list -keystore "$RUNNER_TEMP/sr-developers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
-            echo "::error::Keystore validation failed. Check keystore password and key alias; credentials are not printed."
+            echo "::error::Keystore password is valid, but ANDROID_KEY_ALIAS was not found. Set it to an alias listed in this keystore."
+            exit 1
+          fi
+          # Prove the private-key password by signing a disposable probe JAR.
+          # This reads the keystore but does not change its password or contents.
+          mkdir -p "$RUNNER_TEMP/sr-signing-probe"
+          printf 'S.R. Developers CRM signing preflight\n' > "$RUNNER_TEMP/sr-signing-probe/probe.txt"
+          jar --create --file "$RUNNER_TEMP/sr-signing-probe/probe.jar" -C "$RUNNER_TEMP/sr-signing-probe" probe.txt
+          if ! jarsigner -keystore "$RUNNER_TEMP/sr-developers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" -signedjar "$RUNNER_TEMP/sr-signing-probe/probe-signed.jar" "$RUNNER_TEMP/sr-signing-probe/probe.jar" "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Keystore and alias are valid, but ANDROID_KEY_PASSWORD could not sign a test artifact. Update that secret to the key password for this alias."
             exit 1
           fi
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/sr-developers-release.jks" >> "$GITHUB_ENV"
