@@ -18,6 +18,8 @@
     const staffAccountsPanel=document.getElementById('staffAccountsPanel');
     if(staffAccountsPanel) staffAccountsPanel.hidden=!adminMode;
     signOut.hidden=false;
+    const refreshButton=document.getElementById('crmRefresh');
+    if(refreshButton)refreshButton.hidden=false;
     ensurePasswordPanel();
     window.dispatchEvent(new CustomEvent('sr-auth-ready',{detail:{user,profile}}));
     // Team profiles are loaded after cloud sync in verifySession.
