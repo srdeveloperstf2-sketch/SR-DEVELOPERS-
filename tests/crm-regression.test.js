@@ -184,11 +184,15 @@ test('deleted leads are archived for admin and never hard-deleted by normal lead
   assert.match(cloud, /event\?\.eventType==='DELETE'/);
   assert.match(cloud, /postgres_changes/);
   assert.match(cloud, /event\?\.eventType==='DELETE'/);
-  assert.match(archive, /create or replace function public\.restore_crm_record/);
-  assert.match(archive, /grant execute on function public\.restore_crm_record\(uuid\) to authenticated/);
+  assert.match(archive, /revoke all on function public\.restore_crm_record\(uuid\) from public, anon, authenticated, service_role/);
+  assert.doesNotMatch(archive, /grant execute on function public\.restore_crm_record/);
   assert.match(cloud, /client\.rpc\('archive_crm_record'/);
   assert.match(cloud, /window\.srCloudListArchivedLeads=listArchivedLeads/);
-  assert.match(cloud, /window\.srCloudRestoreArchivedLead=restoreArchivedLead/);
+  assert.doesNotMatch(cloud, /restore_crm_record|srCloudRestoreArchivedLead/);
+  assert.match(cloud, /purgeDeletedLeadChildren\(db\)/);
+  assert.match(cloud, /deletedLeadIds\.has\(item\.lead\)/);
+  assert.match(app, /sr-cloud-lead-archived/);
+  assert.match(app, /srCancelLeadReminders/);
   assert.match(app, /window\.srRefreshArchivedLeads=async/);
   assert.doesNotMatch(app, /window\.srRestoreArchivedLead=async/);
   assert.match(app, /archivedLeadsPanel/);
