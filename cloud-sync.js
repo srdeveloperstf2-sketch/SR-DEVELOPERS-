@@ -386,6 +386,9 @@
         if((page||[]).length<500)break;
         tombFrom+=500;
       }
+      // Advance the watermark only after every page and tombstone query succeeds.
+      // Updates arriving after refreshStartedAt remain eligible for the next refresh.
+      lastRefreshAt=refreshStartedAt;
       safeCacheSave(db);
       window.srRender?.();
       window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:{updated,removed}}));
