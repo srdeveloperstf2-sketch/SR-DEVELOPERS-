@@ -2,18 +2,18 @@ name: Deploy S.R. Developers CRM Edge Functions
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'supabase/functions/**'
-      - 'supabase/config.toml'
-      - '.github/workflows/deploy-all-edge-functions.yml'
+    inputs:
+      confirmation:
+        description: "Type DEPLOY_REVIEWED_EDGE_FUNCTIONS to run the reviewed manual deployment."
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    environment: production
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -22,6 +22,14 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: 2.63.0
+      - name: Require explicit manual deployment confirmation
+        env:
+          DEPLOY_CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          if [ "${DEPLOY_CONFIRMATION:-}" != "DEPLOY_REVIEWED_EDGE_FUNCTIONS" ]; then
+            echo "::error::Type DEPLOY_REVIEWED_EDGE_FUNCTIONS to confirm a reviewed manual deployment."
+            exit 1
+          fi
       - name: Validate deployment credential
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -30,14 +38,16 @@ jobs:
             echo "::error::Missing GitHub Actions secret SUPABASE_ACCESS_TOKEN."
             exit 1
           fi
-      - name: Deploy all CRM Edge Functions with transient retry
+      - name: Deploy approved CRM Edge Functions with transient retry
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
           supabase login --token "$SUPABASE_ACCESS_TOKEN"
           PROJECT_REF=amzqgvyslzvhcilawunc
-          for fn in admin-reset-all-staff-logins admin-reset-staff-password admin-toggle-staff-status create-partner-login create-staff-login deliver-crm-push login-with-employee-code register-push-device send-crm-report timelinesai-webhook; do
+          # Do not redeploy bulk staff-reset or the retired email-report function.
+          # They remain excluded until their separately reviewed decommission/remediation.
+          for fn in admin-reset-staff-password admin-toggle-staff-status create-partner-login create-staff-login deliver-crm-push login-with-employee-code register-push-device timelinesai-webhook; do
             echo "Deploying Edge Function: $fn"
             deployed=0
             for attempt in 1 2 3; do
