@@ -154,7 +154,7 @@ test('auth emits readiness once and native app skips service-worker registration
   const html = read('index.html');
   assert.equal((authCode.match(/sr-auth-ready/g)||[]).length, 2); // one in showApp; one comment only
   assert.match(html, /!window\.Capacitor\?\.isNativePlatform\?\./);
-  assert.match(read('sw.js'), /sr-crm-v48/);
+  assert.match(read('sw.js'), /sr-crm-v49/);
 });
 
 test('security-definer privilege hardening migration restricts public RPC and preserves authenticated helpers', () => {
@@ -218,4 +218,32 @@ test('login-critical cloud reads run in parallel and nonessential work is deferr
   assert.match(cloud,/const \[profilesResult,deletedFirst,first\]=await Promise\.all\(\[/);
   assert.match(cloud,/setTimeout\(async\(\)=>\{\s*try\{await flushDeletes\(\)\}/);
   assert.ok(cloud.indexOf('setTimeout(async()=>{\\n      try{await flushDeletes') < cloud.indexOf('const loadedCount=data.length'));
+});
+
+test('Admin distribution is restricted to Admin-created, still Admin-owned, active unique leads', () => {
+  const distribution = read('supabase/admin_owned_lead_distribution_migration.sql');
+  const app = read('app.js');
+  assert.match(distribution, /public\.is_admin\(\)/);
+  assert.match(distribution, /r\.created_by = v_admin_id/);
+  assert.match(distribution, /r\.owner_id = v_admin_id/);
+  assert.match(distribution, /crm_record_tombstones/);
+  assert.match(distribution, /crm_deleted_records/);
+  assert.match(distribution, /Duplicate mobile number detected/);
+  assert.match(distribution, /assigned_by_name/);
+  assert.match(distribution, /revoke all on function public\.distribute_admin_created_leads/);
+  assert.match(app, /\.eq\('created_by',actor\.id\)\.eq\('owner_id',actor\.id\)/);
+  assert.match(app, /rpc\('distribute_admin_created_leads'/);
+  assert.match(app, /crm_record_tombstones/);
+  assert.match(app, /crm_deleted_records/);
+  assert.match(app, /seenPhones/);
+  assert.match(app, /replace\(\/\\D\/g/);
+  assert.match(app, /leadAssignedByLabel/);
+  assert.match(app, /assignment_source:role==='admin'\?'admin_entry':'self_entry'/);
+});
+
+test('Admin distribution release refreshes app and service-worker caches', () => {
+  const html = read('index.html');
+  const sw = read('sw.js');
+  assert.match(html, /app\.js\?v=20261210-admin-dist1/);
+  assert.match(sw, /sr-crm-v49/);
 });

@@ -96,8 +96,8 @@ $('shareProject').innerHTML=PROJECTS.map(p=>'<option>'+esc(p)+'</option>').join(
 $('resourceList').innerHTML=(db.resources||[]).map((r,i)=>'<div class="resource-card">'+(r.mimeType&&r.mimeType.startsWith('image/')?'<img src="'+esc(r.url)+'" alt="'+esc(r.label||r.project)+'">':r.mimeType&&r.mimeType.startsWith('video/')?'<video src="'+esc(r.url)+'" controls preload="metadata"></video>':'<div class="resource-thumb">📁</div>')+'<div class="resource-info"><b>'+esc(r.project)+' · '+esc(r.type)+'</b><small>'+esc(r.label||r.fileName||r.url)+'</small><button class="tiny secondary" onclick="useResource('+i+')">इस Resource को चुनें</button><button class="tiny danger" onclick="deleteResource('+i+')">Delete</button></div></div>').join('')||'<p class="muted">अभी कोई फोटो, वीडियो या brochure सेव नहीं है।</p>';
  $('leadCount').textContent=Number.isFinite(window.srCloudLeadCount)?window.srCloudLeadCount:db.leads.length;$('followCount').textContent=db.followups.filter(x=>x.when.slice(0,10)===today()).length;$('visitCount').textContent=db.visits.length;$('bookingCount').textContent=db.bookings.length;
 $('recent').innerHTML=db.leads.slice(-5).reverse().map(l=>'<div class="item"><b>'+esc(l.name)+'</b><small>ग्राहक मोबाइल: '+esc(l.phone)+' · '+esc(l.project)+' · '+esc(l.status)+'</small><small>Owner: '+esc(leadOwnerLabel(l))+' · Creator: '+esc(leadCreatorLabel(l))+' · '+esc(leadHierarchyLabel(l))+'</small></div>').join('')||'<p class="muted">अभी कोई Lead नहीं है।</p>';
-const q=($('leadSearch').value||'').toLowerCase();const filteredLeads=db.leads.slice().reverse().filter(l=>(l.name+l.phone+l.project+' '+leadOwnerLabel(l)+' '+leadCreatorLabel(l)).toLowerCase().includes(q));$('leadList').innerHTML='<p class="muted">कुल '+filteredLeads.length+' Leads · अभी '+Math.min(leadRenderLimit,filteredLeads.length)+' दिखाई जा रही हैं</p>'+filteredLeads.slice(0,leadRenderLimit).map(l=>'<div class="item"><b>'+esc(l.name)+' <span class="tag">'+esc(l.status)+'</span></b>'+contactActions(l.phone,l.id)+'<small>ग्राहक मोबाइल: '+esc(l.phone)+' · '+esc(l.project)+' · '+esc(l.source)+' · '+(l.date?'Follow-up '+esc(l.date):'No follow-up')+'</small><div class="item-meta"><b>Lead Owner:</b> '+esc(leadOwnerLabel(l))+' <span>·</span> <b>Entry By:</b> '+esc(leadCreatorLabel(l))+'<br><b>Reporting:</b> '+esc(leadHierarchyLabel(l))+'</div><p>'+esc(l.notes)+'</p><button class="tiny danger" onclick="del(\'leads\',\''+l.id+'\')">Delete</button></div>').join('')+(filteredLeads.length>leadRenderLimit?'<button type="button" class="secondary" onclick="window.srLoadMoreLeads()">अगली 100 Leads दिखाएँ</button>':'');
-leadOptions('fLead');leadOptions('vLead');leadOptions('bLead');$('aStaff').innerHTML=db.staff.map(x=>'<option value="'+x.id+'">'+esc(employeeCodeOf(x))+' · '+esc(x.name)+' — '+esc(x.role)+'</option>').join('');
+const q=($('leadSearch').value||'').toLowerCase();const filteredLeads=db.leads.slice().reverse().filter(l=>(l.name+l.phone+l.project+' '+leadOwnerLabel(l)+' '+leadCreatorLabel(l)).toLowerCase().includes(q));$('leadList').innerHTML='<p class="muted">कुल '+filteredLeads.length+' Leads · अभी '+Math.min(leadRenderLimit,filteredLeads.length)+' दिखाई जा रही हैं</p>'+filteredLeads.slice(0,leadRenderLimit).map(l=>'<div class="item"><b>'+esc(l.name)+' <span class="tag">'+esc(l.status)+'</span></b>'+contactActions(l.phone,l.id)+'<small>ग्राहक मोबाइल: '+esc(l.phone)+' · '+esc(l.project)+' · '+esc(l.source)+' · '+(l.date?'Follow-up '+esc(l.date):'No follow-up')+'</small><div class="item-meta"><b>Lead Owner:</b> '+esc(leadOwnerLabel(l))+' <span>·</span> <b>Entry By:</b> '+esc(leadCreatorLabel(l))+'<br><b>Assigned By:</b> '+esc(leadAssignedByLabel(l))+'<br><b>Reporting:</b> '+esc(leadHierarchyLabel(l))+'</div><p>'+esc(l.notes)+'</p><button class="tiny danger" onclick="del(\'leads\',\''+l.id+'\')">Delete</button></div>').join('')+(filteredLeads.length>leadRenderLimit?'<button type="button" class="secondary" onclick="window.srLoadMoreLeads()">अगली 100 Leads दिखाएँ</button>':'');
+refreshAdminDistributionPanel();leadOptions('fLead');leadOptions('vLead');leadOptions('bLead');$('aStaff').innerHTML=db.staff.map(x=>'<option value="'+x.id+'">'+esc(employeeCodeOf(x))+' · '+esc(x.name)+' — '+esc(x.role)+'</option>').join('');
 $('followList').innerHTML=list('followups',x=>'<b>'+esc(nameOf(x.lead))+'</b>'+contactActions(db.leads.find(l=>l.id===x.lead)?.phone||'',x.lead)+'<small>'+esc(x.when)+' · '+esc(x.notes)+' · '+(x.calledAt?'✓ Complete':'Pending')+'</small>'+(x.calledAt?'':'<button class="tiny secondary" onclick="markFollowupDone(\''+x.id+'\')">Mark Complete</button>'));
 $('visitList').innerHTML=list('visits',x=>'<b>'+esc(nameOf(x.lead))+'</b><small>'+esc(x.when)+' · '+esc(x.project)+' · '+esc(x.assigned)+'</small>');
 $('bookingList').innerHTML=list('bookings',x=>'<b>'+esc(nameOf(x.lead))+'</b><small>'+esc(x.project)+' · '+esc(x.unit)+' · ₹'+esc(x.amount)+' · '+esc(x.date)+' · '+esc(x.status)+'</small>');
@@ -178,6 +178,85 @@ window.del=async(k,id)=>{
   }catch(err){alert('डिवाइस से रिकॉर्ड हट गया, लेकिन Cloud Delete pending है: '+(err.message||err)+'. इंटरनेट चालू रखकर ऐप refresh करें।');}
  }
 };
+
+function leadAssignedByLabel(l){
+ if(l.assigned_by_name)return l.assigned_by_name+' (Admin)';
+ if(l.assigned_by){const p=profileById(l.assigned_by);return p?.full_name||'Admin';}
+ return l.assignment_source==='self_entry'?'खुद की Entry':'—';
+}
+function installAdminLeadDistributionPanel(){
+ const leadForm=$('leadForm');
+ if(!leadForm||$('adminLeadDistributionPanel'))return;
+ const panel=document.createElement('section');
+ panel.id='adminLeadDistributionPanel';
+ panel.className='panel admin-only';
+ panel.hidden=true;
+ panel.innerHTML='<h3>Admin Lead Distribution</h3><p class="muted">सिर्फ Admin द्वारा खुद बनाई और अभी Admin के पास मौजूद Leads यहाँ बाँटी जा सकती हैं। Employee की अपनी Leads इस सूची में नहीं आएँगी।</p><div class="grid"><label>किस कर्मचारी को देनी हैं?<select id="adminDistributionEmployee"></select></label><label>कितनी Leads? <input id="adminDistributionQuantity" type="number" min="1" max="500" value="100"></label></div><button type="button" id="adminDistributionRun" class="wide">Admin की Leads Assign करें</button><p id="adminDistributionStatus" role="status" class="muted"></p>';
+ leadForm.parentElement.insertAdjacentElement('afterend',panel);
+ $('adminDistributionRun').addEventListener('click',distributeAdminCreatedLeads);
+}
+function refreshAdminDistributionPanel(){
+ const panel=$('adminLeadDistributionPanel');
+ if(!panel)return;
+ const actor=window.srCurrentProfile||{};
+ const isAdmin=String(actor.role||'').toLowerCase()==='admin';
+ panel.hidden=!isAdmin;
+ if(!isAdmin)return;
+ const select=$('adminDistributionEmployee');
+ const previous=select.value;
+ const profiles=(window.srEmployeeDirectory||[]).filter(p=>p.is_active!==false&&p.id!==actor.id&&['sales_executive','team_leader','manager'].includes(String(p.role||'').toLowerCase()));
+ select.innerHTML='<option value="">कर्मचारी चुनें</option>'+profiles.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.employee_code||'ID pending')+' · '+esc(p.full_name)+' · '+esc(p.designation||p.role)+'</option>').join('');
+ if(profiles.some(p=>p.id===previous))select.value=previous;
+}
+async function distributeAdminCreatedLeads(){
+ const actor=window.srCurrentProfile||{},client=window.srSupabase;
+ const targetId=$('adminDistributionEmployee')?.value;
+ const target=(window.srEmployeeDirectory||[]).find(p=>p.id===targetId&&p.is_active!==false);
+ const quantity=Number($('adminDistributionQuantity')?.value||0);
+ const status=$('adminDistributionStatus'),button=$('adminDistributionRun');
+ if(String(actor.role||'').toLowerCase()!=='admin'){status.textContent='सिर्फ Admin यह काम कर सकता है।';return;}
+ if(!client||!target){status.textContent='कर्मचारी चुनें और Cloud connection जाँचें।';return;}
+ if(!Number.isInteger(quantity)||quantity<1||quantity>500){status.textContent='1 से 500 के बीच संख्या भरें।';return;}
+ button.disabled=true;button.textContent='Leads जाँची जा रही हैं…';status.textContent='Admin द्वारा बनाई गई, अभी Admin के पास मौजूद Leads ही चुनी जा रही हैं…';
+ try{
+  const [candidateResult,tombstoneResult,archiveResult]=await Promise.all([
+   client.from('crm_records').select('id,created_by,owner_id,payload')
+    .eq('record_type','lead').eq('created_by',actor.id).eq('owner_id',actor.id)
+    .order('updated_at',{ascending:true}).limit(5000),
+   client.from('crm_record_tombstones').select('record_id').eq('record_type','lead'),
+   client.from('crm_deleted_records').select('record_id').eq('record_type','lead')
+  ]);
+  if(candidateResult.error)throw candidateResult.error;
+  if(tombstoneResult.error)throw tombstoneResult.error;
+  if(archiveResult.error)throw archiveResult.error;
+  const blockedIds=new Set([...(tombstoneResult.data||[]).map(x=>x.record_id),...(archiveResult.data||[]).map(x=>x.record_id)]);
+  const seenPhones=new Set(),ids=[];
+  for(const row of candidateResult.data||[]){
+   if(row.created_by!==actor.id||row.owner_id!==actor.id||blockedIds.has(row.id))continue;
+   const digits=String(row.payload?.phone||row.payload?.mobile_number||'').replace(/\D/g,'');
+   const phone=digits.slice(-10);
+   if(phone&&seenPhones.has(phone))continue;
+   if(phone)seenPhones.add(phone);
+   ids.push(row.id);
+   if(ids.length>=quantity)break;
+  }
+  if(!ids.length)throw new Error('Admin की अपनी बाँटने योग्य Leads नहीं मिलीं। Employee की Leads को छुआ नहीं गया।');
+  status.textContent=ids.length+' eligible Admin Leads मिलीं। Duplicate और ownership की अंतिम जाँच server पर होगी…';
+  const {data,error}=await client.rpc('distribute_admin_created_leads',{p_lead_ids:ids,p_employee_id:target.id});
+  if(error)throw error;
+  const assignedCount=Number(data);
+  if(!Number.isInteger(assignedCount)||assignedCount!==ids.length)throw new Error('Server ने पूरी batch की पुष्टि नहीं की; कृपया Admin से जाँच कराएँ।');
+  for(const lead of db.leads){
+   if(!ids.includes(lead.id))continue;
+   lead.owner_id=target.id;lead.ownerId=target.id;lead.assigned=target.full_name;
+   lead.assigned_by=actor.id;lead.assigned_by_name=actor.full_name||'Admin';lead.assignment_source='admin_distribution';
+  }
+  save();render();
+  status.textContent='सफल: '+assignedCount+' अलग-अलग Admin Leads '+(target.employee_code||'')+' · '+target.full_name+' को दी गईं। Entry By Admin सुरक्षित है।';
+ }catch(err){status.textContent='Distribution नहीं हुई: '+(err?.message||String(err));}
+ finally{button.disabled=false;button.textContent='Admin की Leads Assign करें';}
+}
+
 $('leadForm').onsubmit=e=>{
  e.preventDefault();
  const actor=window.srCurrentProfile||{},directory=window.srEmployeeDirectory||[];
@@ -192,7 +271,7 @@ $('leadForm').onsubmit=e=>{
  const assignedName=assignedProfile?.full_name||actor.full_name||'';
  const duplicate=db.leads.find(x=>String(x.phone||'').replace(/\D/g,'').slice(-10)===String($('lPhone').value||'').replace(/\D/g,'').slice(-10));
  if(!String($('lName').value||'').trim()||String($('lPhone').value||'').replace(/\D/g,'').length<10){alert('ग्राहक का नाम और सही 10 अंकों का मोबाइल नंबर भरें।');return;}
- db.leads.push({id:crypto.randomUUID(),name:$('lName').value.trim(),phone:$('lPhone').value.trim(),project:$('lProject').value,source:$('lSource').value,partnerId:$('lPartner').value||'',budget:$('lBudget').value,minBudget:$('lMinBudget').value,whatsapp:$('lWhatsapp').value,city:$('lCity').value,address:$('lAddress').value,occupation:$('lOccupation').value,company:$('lCompany').value,propertyType:$('lType').value,size:$('lSize').value,purpose:$('lPurpose').value,timeline:$('lTimeline').value,payment:$('lPayment').value,priority:$('lPriority').value,campaign:$('lCampaign').value,status:$('lStatus').value,date:$('lDate').value,assigned:assignedName,owner_id:assignedProfile?.id||actor.id||null,created_by:actor.id||null,created_by_name:actor.full_name||'',created_by_role:actor.role||'',notes:$('lNotes').value,duplicateOf:duplicate?.id||null,created:today()});
+ db.leads.push({id:crypto.randomUUID(),name:$('lName').value.trim(),phone:$('lPhone').value.trim(),project:$('lProject').value,source:$('lSource').value,partnerId:$('lPartner').value||'',budget:$('lBudget').value,minBudget:$('lMinBudget').value,whatsapp:$('lWhatsapp').value,city:$('lCity').value,address:$('lAddress').value,occupation:$('lOccupation').value,company:$('lCompany').value,propertyType:$('lType').value,size:$('lSize').value,purpose:$('lPurpose').value,timeline:$('lTimeline').value,payment:$('lPayment').value,priority:$('lPriority').value,campaign:$('lCampaign').value,status:$('lStatus').value,date:$('lDate').value,assigned:assignedName,owner_id:assignedProfile?.id||actor.id||null,created_by:actor.id||null,created_by_name:actor.full_name||'',created_by_role:actor.role||'',assigned_by:role==='admin'?(actor.id||null):null,assigned_by_name:role==='admin'?(actor.full_name||'Admin'):'',assignment_source:role==='admin'?'admin_entry':'self_entry',notes:$('lNotes').value,duplicateOf:duplicate?.id||null,created:today()});
  e.target.reset();setDefaultPlannerTimes();save();render();alert(duplicate?'Lead सेव हो गई। इस मोबाइल नंबर की पुरानी Lead भी मौजूद है; duplicate alert के साथ नया रिकॉर्ड रखा गया।':'Lead सेव हो गई।');
 };
 function setDefaultPlannerTimes(){const now=new Date();now.setMinutes(Math.ceil((now.getMinutes()+15)/5)*5,0,0);const value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')+'T'+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');if(!$('fWhen').value)$('fWhen').value=value;if(!$('vWhen').value)$('vWhen').value=value;}setDefaultPlannerTimes();
@@ -225,7 +304,11 @@ window.srSetProfiles=profiles=>{
  const mapped=(profiles||[]).map(p=>({id:p.id,profileId:p.id,name:p.full_name||p.email||'Staff',phone:p.phone||'',role:p.designation||(p.role==='sales_executive'?'Sales Executive':p.role==='team_leader'?'Team Leader':p.role==='manager'?'Manager':'Admin'),employee_code:p.employee_code||'',designation:p.designation||'',target:'',managerId:p.manager_id||'',managerName:(profiles||[]).find(m=>m.id===p.manager_id)?.full_name||'',active:p.is_active!==false}));
  db.staff=[...local,...mapped];render();
 };
+installAdminLeadDistributionPanel();
 render();
+window.addEventListener('sr-auth-ready',()=>{refreshAdminDistributionPanel();render()});
+window.addEventListener('sr-auth-logout',()=>{refreshAdminDistributionPanel()});
+window.addEventListener('sr-cloud-ready',()=>{refreshAdminDistributionPanel();render()});
 window.addEventListener('sr-cloud-ready',()=>{if(String(window.srCurrentProfile?.role||'').trim().toLowerCase()==='admin')window.srRefreshArchivedLeads?.();});
 window.addEventListener('sr-auth-ready',()=>{if(String(window.srCurrentProfile?.role||'').trim().toLowerCase()==='admin')window.srRefreshArchivedLeads?.();});
 window.addEventListener('sr-auth-logout',()=>{window.srArchivedLeadCache=[];const p=$('archivedLeadsPanel');if(p)p.style.display='none';});
