@@ -35,7 +35,7 @@ test('cloud sync cache quota failures do not abort initialization', async () => 
   assert.match(cloud, /select\('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active'\)/);
   assert.match(cloud, /function safeCacheSave\(db\)\{try\{localStorage\.setItem/);
   assert.match(cloud, /CRM local cache save failed; cloud remains primary/);
-  assert.equal((cloud.match(/safeCacheSave\(db\);/g)||[]).length, 3);
+  assert.ok((cloud.match(/safeCacheSave\(db\);/g)||[]).length >= 3, 'cache writes use the non-fatal safeCacheSave wrapper');
 
   const events=[];
   const profiles=[{id:'test-user',full_name:'Test User',role:'sales_executive',is_active:true}];

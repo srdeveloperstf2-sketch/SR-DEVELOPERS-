@@ -18,6 +18,8 @@
     const staffAccountsPanel=document.getElementById('staffAccountsPanel');
     if(staffAccountsPanel) staffAccountsPanel.hidden=!adminMode;
     signOut.hidden=false;
+    const refreshButton=document.getElementById('crmRefresh');
+    if(refreshButton)refreshButton.hidden=false;
     ensurePasswordPanel();
     window.dispatchEvent(new CustomEvent('sr-auth-ready',{detail:{user,profile}}));
     // Team profiles are loaded after cloud sync in verifySession.
@@ -169,8 +171,14 @@
       setState('Cloud sync जुड़ा है · '+sync.loaded+' जरूरी रिकॉर्ड तुरंत लोड · '+(sync.backgroundLoading?'बाकी डेटा background में लोड हो रहा है':'सभी रिकॉर्ड लोड')+' · '+sync.uploaded+' अपलोड'+(sync.skippedLocal?' · '+sync.skippedLocal+' दूसरे Staff के Local रिकॉर्ड सुरक्षा के कारण रोके गए':''));
       // showApp already emitted sr-auth-ready once; do not trigger native plugins twice.
     } catch(syncError) {
-      showGate();
-      setState('Cloud Sync शुरू नहीं हुआ: '+(syncError?.message||String(syncError))+' — Admin से संपर्क करें।',true);
+      // A transient Cloud Sync/database timeout must not be treated as an
+      // authentication failure. Keep the verified Supabase session alive and
+      // open the CRM shell; show a clear degraded-sync warning for retry.
+      // Never sign the user out merely because CRM data hydration failed.
+      window.srCloudReady=false;
+      showApp(session.user,data);
+      setState('आपका Login सुरक्षित है, लेकिन Cloud Sync अभी धीमा/अनुपलब्ध है: '+(syncError?.message||String(syncError))+'। कृपया नेटवर्क उपलब्ध होने पर Sync दोबारा करें; Admin को सूचना दी गई है।',true);
+      window.dispatchEvent(new CustomEvent('sr-cloud-init-failed',{detail:{message:syncError?.message||String(syncError)}}));
     }
     })();
     try { return await verificationInFlight; }
@@ -371,6 +379,26 @@
   });
 
   client.auth.getSession().then(({data})=>{if(!passwordRecoveryMode) verifySession(data.session);});
+  // Remember only the employee identifier on this device. Never store a
+  // plaintext password in localStorage; use the browser/Android password manager.
+  const rememberedLoginId=localStorage.getItem('srcrm_remembered_login_id')||'';
+  const loginIdInput=document.getElementById('loginEmail');
+  const rememberLoginId=document.getElementById('rememberLoginId');
+  if(loginIdInput&&rememberLoginId&&rememberedLoginId){
+    loginIdInput.value=rememberedLoginId;
+    rememberLoginId.checked=true;
+  }
+  if(loginIdInput&&rememberLoginId){
+    const saveLoginId=()=>{
+      if(rememberLoginId.checked){
+        const value=loginIdInput.value.trim();
+        if(value)localStorage.setItem('srcrm_remembered_login_id',value);
+      }else localStorage.removeItem('srcrm_remembered_login_id');
+    };
+    loginIdInput.addEventListener('change',saveLoginId);
+    rememberLoginId.addEventListener('change',saveLoginId);
+  }
+
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     btn.disabled=true; btn.textContent='लॉगिन हो रहा है…'; setState('आपकी जानकारी जाँची जा रही है।');

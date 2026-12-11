@@ -1,7 +1,7 @@
 (() => {
   const types={leads:'lead',followups:'followup',visits:'visit',bookings:'booking',attendance:'attendance',callLogs:'call_log',inventory:'inventory',payments:'payment',partners:'partner',partnerPayouts:'partner_payout',messages:'message',resources:'resource'};
   const reverse=Object.fromEntries(Object.entries(types).map(([k,v])=>[v,k]));
-  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set();
+  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set(),lastRefreshAt=new Date(Date.now()-60000).toISOString();
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
   const normalize=(item)=>({...item,id:item.id||uuid()});
@@ -115,14 +115,14 @@
     return data;
   }
   async function init(supabase,userData,profileData){
-    client=supabase;user=userData;profile=profileData;ready=false;
+    client=supabase;user=userData;profile=profileData;ready=false;lastRefreshAt=new Date(Date.now()-60000).toISOString();
     window.srCloudReady=false;
     // Start independent login-critical reads together to avoid serial network round trips.
     // Do not defer the complete tombstone set: it must be authoritative before local sync.
     const [profilesResult,deletedFirst,first]=await Promise.all([
       client.from('profiles').select('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active').eq('is_active',true),
       client.from('crm_record_tombstones').select('record_id,record_type').eq('record_type','lead').order('record_id',{ascending:true}).range(0,499),
-      client.from('crm_records').select('id,record_type,payload,owner_id,created_by,updated_at').order('id',{ascending:true}).range(0,249)
+      client.from('crm_records').select('id,record_type,payload,owner_id,created_by,updated_at').order('id',{ascending:true}).range(0,49)
     ]);
     const {data:profiles,error:profilesError}=profilesResult;
     if(profilesError) throw new Error('Staff directory load failed: '+profilesError.message);
@@ -163,7 +163,7 @@
       deletedPage=next.data||[];
       for(const item of deletedPage)if(item.record_id)deletedLeadIds.add(item.record_id);
     }
-    const pageSize=250;
+    const pageSize=50;
     const data=[...(first.data||[])];
     const hasMorePages=data.length===pageSize;
     // Recover safely if the app database was not attached to window before login.
@@ -255,7 +255,7 @@
     // Background migration is safe: only records owned by this user/Admin are queued.
     const backgroundUpload=async()=>{
       const missing=[];let skippedLocal=0;
-      // The first login page contains only 250 rows. Do not treat every locally
+      // The first login page contains only 50 rows. Do not treat every locally
       // cached row outside that page as missing: doing so re-upserts archived
       // leads and can resurrect records that the user deliberately deleted.
       const localIds=[...new Set(Object.keys(types).flatMap(key=>(db[key]||[]).map(item=>item?.id).filter(Boolean)))];
@@ -328,6 +328,75 @@
     window.dispatchEvent(new CustomEvent('sr-cloud-ready',{detail:{count:loadedCount,uploaded:0,skippedLocal:0,role:profile.role}}));
     return {loaded:loadedCount,uploaded:0,skippedLocal:0,backgroundLoading:hasMorePages};
   }
+  let refreshInFlight=null;
+  async function refreshFromCloud(){
+    if(!ready||!client||!user)throw new Error('पहले CRM में Login करें।');
+    if(refreshInFlight)return refreshInFlight;
+    refreshInFlight=(async()=>{
+      const db=window.srDb;
+      if(!db)throw new Error('CRM data अभी तैयार नहीं है।');
+      const pageSize=100;let from=0,updated=0,removed=0;
+      const since=lastRefreshAt;
+      const refreshStartedAt=new Date().toISOString();
+      const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
+      const canSee=(key,item)=>{
+        if(isAdmin())return true;
+        if(item.created_by===user.id||item.createdById===user.id)return true;
+        let owner=item.owner_id||item.ownerId||byName(item.assigned);
+        if(!owner&&['followups','visits','bookings'].includes(key)){
+          const lead=(db.leads||[]).find(x=>x.id===item.lead);
+          owner=lead?.owner_id||lead?.ownerId||byName(lead?.assigned)||lead?.created_by;
+        }
+        return !!owner&&accessibleOwnerIds.has(owner);
+      };
+      // Pull only rows changed since the previous successful refresh. This
+      // includes newly assigned leads without logging out or downloading all history.
+      while(true){
+        const {data:page,error}=await client.from('crm_records')
+          .select('id,record_type,payload,owner_id,created_by,updated_at')
+          .gte('updated_at',since).order('updated_at',{ascending:true}).order('id',{ascending:true})
+          .range(from,from+pageSize-1);
+        if(error)throw new Error('Lead refresh failed: '+error.message);
+        for(const row of(page||[])){
+          const key=reverse[row.record_type];if(!key)continue;
+          const payload={...(row.payload||{}),id:row.id,owner_id:row.owner_id,created_by:row.created_by};
+          if(!canSee(key,payload))continue;
+          if(key==='leads'&&deletedLeadIds.has(row.id))continue;
+          const idx=(db[key]||[]).findIndex(x=>x.id===row.id);
+          if(idx>=0)db[key][idx]=payload;
+          else{db[key]=db[key]||[];db[key].push(payload);updated++;}
+        }
+        if((page||[]).length<pageSize)break;
+        from+=pageSize;
+      }
+      // Refresh authoritative lead tombstones too, so deleted leads never reappear.
+      let tombFrom=0;
+      while(true){
+        const {data:page,error}=await client.from('crm_record_tombstones').select('record_id,record_type')
+          .eq('record_type','lead').order('record_id',{ascending:true}).range(tombFrom,tombFrom+499);
+        if(error)throw new Error('Deleted lead state refresh failed: '+error.message);
+        for(const item of(page||[])){
+          if(item.record_id&&!deletedLeadIds.has(item.record_id)){
+            deletedLeadIds.add(item.record_id);
+            const before=(db.leads||[]).length;
+            db.leads=(db.leads||[]).filter(x=>x.id!==item.record_id);
+            if(db.leads.length!==before)removed++;
+          }
+        }
+        if((page||[]).length<500)break;
+        tombFrom+=500;
+      }
+      // Advance the watermark only after every page and tombstone query succeeds.
+      // Updates arriving after refreshStartedAt remain eligible for the next refresh.
+      lastRefreshAt=refreshStartedAt;
+      safeCacheSave(db);
+      window.srRender?.();
+      window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:{updated,removed}}));
+      return {updated,removed};
+    })();
+    try{return await refreshInFlight;}finally{refreshInFlight=null;}
+  }
+  window.srCloudRefresh=refreshFromCloud;
   window.srCloudInit=init;
   window.addEventListener('online',async()=>{if(!ready||!window.srDb)return;try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes still waiting:',err.message)}try{await persist(window.srDb)}catch(err){console.warn('CRM cloud sync retry failed:',err.message)}});
 })();
