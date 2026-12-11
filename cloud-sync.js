@@ -1,7 +1,7 @@
 (() => {
   const types={leads:'lead',followups:'followup',visits:'visit',bookings:'booking',attendance:'attendance',callLogs:'call_log',inventory:'inventory',payments:'payment',partners:'partner',partnerPayouts:'partner_payout',messages:'message',resources:'resource'};
   const reverse=Object.fromEntries(Object.entries(types).map(([k,v])=>[v,k]));
-  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set();
+  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set(),lastRefreshAt=new Date(Date.now()-60000).toISOString();
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
   const normalize=(item)=>({...item,id:item.id||uuid()});
@@ -115,7 +115,7 @@
     return data;
   }
   async function init(supabase,userData,profileData){
-    client=supabase;user=userData;profile=profileData;ready=false;
+    client=supabase;user=userData;profile=profileData;ready=false;lastRefreshAt=new Date(Date.now()-60000).toISOString();
     window.srCloudReady=false;
     // Start independent login-critical reads together to avoid serial network round trips.
     // Do not defer the complete tombstone set: it must be authoritative before local sync.
@@ -336,19 +336,30 @@
       const db=window.srDb;
       if(!db)throw new Error('CRM data अभी तैयार नहीं है।');
       const pageSize=100;let from=0,updated=0,removed=0;
-      // Refresh all pages so newly assigned records appear even if their IDs
-      // sort before the previous cursor. Existing local edits are replaced only
-      // by the server-authoritative row with the same record ID.
+      const since=lastRefreshAt;
+      const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
+      const canSee=(key,item)=>{
+        if(isAdmin())return true;
+        if(item.created_by===user.id||item.createdById===user.id)return true;
+        let owner=item.owner_id||item.ownerId||byName(item.assigned);
+        if(!owner&&['followups','visits','bookings'].includes(key)){
+          const lead=(db.leads||[]).find(x=>x.id===item.lead);
+          owner=lead?.owner_id||lead?.ownerId||byName(lead?.assigned)||lead?.created_by;
+        }
+        return !!owner&&accessibleOwnerIds.has(owner);
+      };
+      // Pull only rows changed since the previous successful refresh. This
+      // includes newly assigned leads without logging out or downloading all history.
       while(true){
         const {data:page,error}=await client.from('crm_records')
           .select('id,record_type,payload,owner_id,created_by,updated_at')
-          .order('updated_at',{ascending:false}).order('id',{ascending:true})
+          .gte('updated_at',since).order('updated_at',{ascending:true}).order('id',{ascending:true})
           .range(from,from+pageSize-1);
         if(error)throw new Error('Lead refresh failed: '+error.message);
         for(const row of(page||[])){
           const key=reverse[row.record_type];if(!key)continue;
           const payload={...(row.payload||{}),id:row.id,owner_id:row.owner_id,created_by:row.created_by};
-          if(!visibleOwner(key,payload))continue;
+          if(!canSee(key,payload))continue;
           if(key==='leads'&&deletedLeadIds.has(row.id))continue;
           const idx=(db[key]||[]).findIndex(x=>x.id===row.id);
           if(idx>=0)db[key][idx]=payload;
