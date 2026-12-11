@@ -1,0 +1,26 @@
+name: TimelinesAI webhook source regression
+on:
+  push:
+    branches:
+      - test/timelinesai-webhook-security-regression-20261202-1913
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/functions/timelinesai-webhook/**'
+      - 'tests/timelinesai-webhook.test.js'
+      - '.github/workflows/timelinesai-webhook-regression.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Run TimelinesAI webhook regression tests
+        run: node --test tests/timelinesai-webhook.test.js
