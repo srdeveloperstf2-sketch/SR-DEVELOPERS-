@@ -328,6 +328,60 @@
     window.dispatchEvent(new CustomEvent('sr-cloud-ready',{detail:{count:loadedCount,uploaded:0,skippedLocal:0,role:profile.role}}));
     return {loaded:loadedCount,uploaded:0,skippedLocal:0,backgroundLoading:hasMorePages};
   }
+  let refreshInFlight=null;
+  async function refreshFromCloud(){
+    if(!ready||!client||!user)throw new Error('पहले CRM में Login करें।');
+    if(refreshInFlight)return refreshInFlight;
+    refreshInFlight=(async()=>{
+      const db=window.srDb;
+      if(!db)throw new Error('CRM data अभी तैयार नहीं है।');
+      const pageSize=100;let from=0,updated=0,removed=0;
+      // Refresh all pages so newly assigned records appear even if their IDs
+      // sort before the previous cursor. Existing local edits are replaced only
+      // by the server-authoritative row with the same record ID.
+      while(true){
+        const {data:page,error}=await client.from('crm_records')
+          .select('id,record_type,payload,owner_id,created_by,updated_at')
+          .order('updated_at',{ascending:false}).order('id',{ascending:true})
+          .range(from,from+pageSize-1);
+        if(error)throw new Error('Lead refresh failed: '+error.message);
+        for(const row of(page||[])){
+          const key=reverse[row.record_type];if(!key)continue;
+          const payload={...(row.payload||{}),id:row.id,owner_id:row.owner_id,created_by:row.created_by};
+          if(!visibleOwner(key,payload))continue;
+          if(key==='leads'&&deletedLeadIds.has(row.id))continue;
+          const idx=(db[key]||[]).findIndex(x=>x.id===row.id);
+          if(idx>=0)db[key][idx]=payload;
+          else{db[key]=db[key]||[];db[key].push(payload);updated++;}
+        }
+        if((page||[]).length<pageSize)break;
+        from+=pageSize;
+      }
+      // Refresh authoritative lead tombstones too, so deleted leads never reappear.
+      let tombFrom=0;
+      while(true){
+        const {data:page,error}=await client.from('crm_record_tombstones').select('record_id,record_type')
+          .eq('record_type','lead').order('record_id',{ascending:true}).range(tombFrom,tombFrom+499);
+        if(error)throw new Error('Deleted lead state refresh failed: '+error.message);
+        for(const item of(page||[])){
+          if(item.record_id&&!deletedLeadIds.has(item.record_id)){
+            deletedLeadIds.add(item.record_id);
+            const before=(db.leads||[]).length;
+            db.leads=(db.leads||[]).filter(x=>x.id!==item.record_id);
+            if(db.leads.length!==before)removed++;
+          }
+        }
+        if((page||[]).length<500)break;
+        tombFrom+=500;
+      }
+      safeCacheSave(db);
+      window.srRender?.();
+      window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:{updated,removed}}));
+      return {updated,removed};
+    })();
+    try{return await refreshInFlight;}finally{refreshInFlight=null;}
+  }
+  window.srCloudRefresh=refreshFromCloud;
   window.srCloudInit=init;
   window.addEventListener('online',async()=>{if(!ready||!window.srDb)return;try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes still waiting:',err.message)}try{await persist(window.srDb)}catch(err){console.warn('CRM cloud sync retry failed:',err.message)}});
 })();
