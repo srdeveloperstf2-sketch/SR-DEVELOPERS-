@@ -163,7 +163,8 @@ window.srCancelLeadReminders=async leadId=>{
 };
 window.addEventListener('sr-cloud-lead-archived',async e=>{
  const id=e.detail?.recordId;if(!id)return;
- await window.srCancelLeadReminders?.(id);
+ const reminders=Array.isArray(e.detail?.reminders)?e.detail.reminders:[];
+ await Promise.all(reminders.map(x=>cancelReminder(x.type,x.id)));
  for(const key of ['followups','visits','bookings','callLogs'])db[key]=(db[key]||[]).filter(x=>x.lead!==id);
  save();render();
 });
