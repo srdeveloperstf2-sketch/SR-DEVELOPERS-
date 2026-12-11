@@ -1,0 +1,29 @@
+name: Notification RPC security regression
+on:
+  push:
+    branches: [fix/notification-rpc-and-column-guard-20261206]
+    paths:
+      - 'supabase/notification_rpc_security_migration.sql'
+      - 'tests/notification-rpc-security.test.js'
+      - '.github/workflows/notification-rpc-security-regression.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/notification_rpc_security_migration.sql'
+      - 'tests/notification-rpc-security.test.js'
+      - '.github/workflows/notification-rpc-security-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Run notification RPC security regression
+        run: node --test tests/notification-rpc-security.test.js
