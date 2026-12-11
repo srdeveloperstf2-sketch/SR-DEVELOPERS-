@@ -1,0 +1,31 @@
+name: Booking uniqueness source regression
+on:
+  push:
+    branches:
+      - fix/booking-active-plot-unique-index-20261203
+    paths:
+      - 'supabase/migrations/20261203030000_booking_active_plot_unit_unique.sql'
+      - 'tests/booking-active-plot-unique-index.test.cjs'
+      - '.github/workflows/booking-unique-index-regression.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261203030000_booking_active_plot_unit_unique.sql'
+      - 'tests/booking-active-plot-unique-index.test.cjs'
+      - '.github/workflows/booking-unique-index-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Run booking uniqueness migration regression
+        run: node --test tests/booking-active-plot-unique-index.test.cjs
