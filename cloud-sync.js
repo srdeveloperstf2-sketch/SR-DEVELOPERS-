@@ -4,11 +4,19 @@
   let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set();
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
-  function purgeDeletedLeadChildren(db){
-    const deleted=deletedLeadIds;
+  function purgeDeletedLeadChildren(db,leadIds=deletedLeadIds){
+    const reminders=[];
     for(const key of ['followups','visits','bookings','callLogs']){
-      if(Array.isArray(db[key]))db[key]=db[key].filter(item=>!deleted.has(item?.lead));
+      if(!Array.isArray(db[key]))continue;
+      const keep=[];
+      for(const item of db[key]){
+        if(leadIds.has(item?.lead)){
+          if(key==='followups'||key==='visits')reminders.push({type:key==='followups'?'followup':'visit',id:item.id});
+        }else keep.push(item);
+      }
+      db[key]=keep;
     }
+    return reminders;
   }
   const normalize=(item)=>({...item,id:item.id||uuid()});
   function ownerFor(key,item,db){
@@ -223,7 +231,11 @@
     }
     db._restrictedCache=[...restored,...nextRestricted];
     // Tombstones remove deleted leads from stale device caches before any background upsert.
-    if(deletedLeadIds.size){db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));purgeDeletedLeadChildren(db);}
+    if(deletedLeadIds.size){
+      db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));
+      const reminders=purgeDeletedLeadChildren(db);
+      for(const recordId of deletedLeadIds)window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{recordId,reminders}}));
+    }
     safeCacheSave(db);
     window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;ready=true;window.srCloudReady=true;
     try{
@@ -235,10 +247,10 @@
           if(!recordId)return;
           deletedLeadIds.add(recordId);
           db.leads=(db.leads||[]).filter(item=>item.id!==recordId);
-          purgeDeletedLeadChildren(db);
+          const reminders=purgeDeletedLeadChildren(db,new Set([recordId]));
           safeCacheSave(db);
           window.srRender?.();
-          window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{recordId}}));
+          window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{recordId,reminders}}));
         }).subscribe();
     }catch(err){console.warn('Lead archive realtime listener unavailable; tombstones still sync on login:',err)}
     // Deletes and exact counts are useful but not required to open the CRM.
