@@ -120,9 +120,9 @@ end;
 $$;
 
 revoke all on function public.archive_crm_record(uuid, text) from public, anon;
-revoke all on function public.restore_crm_record(uuid) from public, anon;
+revoke all on function public.restore_crm_record(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.archive_crm_record(uuid, text) to authenticated;
-grant execute on function public.restore_crm_record(uuid) to authenticated;
+-- Permanent deletion archive: restore RPC intentionally has no caller grants.
 
 -- These three malformed records were permanently removed, not put in the restorable archive.
 insert into public.crm_record_tombstones(record_id,record_type,deleted_by)
