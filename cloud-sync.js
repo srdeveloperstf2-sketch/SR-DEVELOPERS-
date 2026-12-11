@@ -122,7 +122,7 @@
     const [profilesResult,deletedFirst,first]=await Promise.all([
       client.from('profiles').select('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active').eq('is_active',true),
       client.from('crm_record_tombstones').select('record_id,record_type').eq('record_type','lead').order('record_id',{ascending:true}).range(0,499),
-      client.from('crm_records').select('id,record_type,payload,owner_id,created_by,updated_at').order('id',{ascending:true}).range(0,249)
+      client.from('crm_records').select('id,record_type,payload,owner_id,created_by,updated_at').order('id',{ascending:true}).range(0,49)
     ]);
     const {data:profiles,error:profilesError}=profilesResult;
     if(profilesError) throw new Error('Staff directory load failed: '+profilesError.message);
@@ -163,7 +163,7 @@
       deletedPage=next.data||[];
       for(const item of deletedPage)if(item.record_id)deletedLeadIds.add(item.record_id);
     }
-    const pageSize=250;
+    const pageSize=50;
     const data=[...(first.data||[])];
     const hasMorePages=data.length===pageSize;
     // Recover safely if the app database was not attached to window before login.
@@ -255,7 +255,7 @@
     // Background migration is safe: only records owned by this user/Admin are queued.
     const backgroundUpload=async()=>{
       const missing=[];let skippedLocal=0;
-      // The first login page contains only 250 rows. Do not treat every locally
+      // The first login page contains only 50 rows. Do not treat every locally
       // cached row outside that page as missing: doing so re-upserts archived
       // leads and can resurrect records that the user deliberately deleted.
       const localIds=[...new Set(Object.keys(types).flatMap(key=>(db[key]||[]).map(item=>item?.id).filter(Boolean)))];
