@@ -337,6 +337,7 @@
       if(!db)throw new Error('CRM data अभी तैयार नहीं है।');
       const pageSize=100;let from=0,updated=0,removed=0;
       const since=lastRefreshAt;
+      const refreshStartedAt=new Date().toISOString();
       const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
       const canSee=(key,item)=>{
         if(isAdmin())return true;
