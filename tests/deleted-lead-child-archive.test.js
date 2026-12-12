@@ -12,11 +12,13 @@ test('deleted lead child activities are archived, never physically deleted', () 
 
   // Follow-ups, visits, bookings and call logs must retain their payload in
   // the Admin archive before active CRM rows are removed.
-  assert.match(flush, /archive_crm_record/);
+  assert.match(flush, /const archiveKeys=\['leads','followups','visits','bookings','callLogs'\]/);
+  assert.match(flush, /const shouldArchive=archiveKeys\.includes\(item\.key\)/);
+  assert.match(flush, /client\.rpc\('archive_crm_record'/);
+  assert.match(flush, /deleteNonLeadRecord\(item,type\)/);
   assert.doesNotMatch(
     flush,
     /from\(['"]crm_records['"]\)\.delete\(\)/,
-    'child delete queue must not issue a direct crm_records DELETE'
+    'archived record types must not bypass the archive RPC'
   );
-  assert.match(flush, /followups|visits|bookings|callLogs/);
 });
