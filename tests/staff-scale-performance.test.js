@@ -23,3 +23,18 @@ test('staff-scale indexes are additive and do not weaken RLS', () => {
   assert.match(migration, /profiles_active_team_leader_lookup_idx/);
   assert.doesNotMatch(migration, /drop policy|disable row level security|grant .* to anon/i);
 });
+
+
+test('archived lead tombstones suppress stale rows in background hydration', () => {
+  assert.match(cloud, /if\(key==='leads'&&deletedLeadIds\.has\(row\.id\)\)continue/);
+  assert.match(cloud, /\['followups','visits','bookings','callLogs'\]\.includes\(key\)&&parentLeadId&&deletedLeadIds\.has\(String\(parentLeadId\)\)\)continue/);
+  assert.match(cloud, /function suppressLeadChildren\(db,leadId\)/);
+  assert.match(cloud, /sr-cancel-lead-reminders/);
+});
+
+test('refresh checkpoint is per-user and advances only after cache persistence', () => {
+  assert.match(cloud, /srcrm_refresh_checkpoint_v1:/);
+  assert.match(cloud, /if\(!safeCacheSave\(db\)\)throw new Error/);
+  assert.ok(cloud.indexOf('safeCacheSave(db))throw new Error') < cloud.indexOf('localStorage.setItem(refreshCheckpointKey,refreshStartedAt)'));
+  assert.match(cloud, /getTime\(\)-60000/);
+});
