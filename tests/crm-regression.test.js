@@ -174,6 +174,8 @@ test('deleted leads are retained for admin without any restore path', () => {
   assert.match(archive, /create table if not exists public\.crm_deleted_records/);
   assert.match(archive, /public\.is_admin\(\)/);
   assert.match(archive, /create table if not exists public\.crm_record_tombstones/);
+  // Child activity must be retained in the Admin archive, never physically purged by a lead tombstone.
+  assert.doesNotMatch(archive, /delete\s+from\s+public\.crm_records[\s\S]{0,500}record_type\s+in\s*\('followup'/i);
   assert.match(archive, /prevent_crm_record_tombstone_resurrection/);
   assert.doesNotMatch(archive, /create or replace function public\.restore_crm_record/);
   assert.doesNotMatch(archive, /grant execute on function public\.restore_crm_record/);
