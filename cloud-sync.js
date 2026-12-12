@@ -247,6 +247,12 @@
     db._restrictedCache=[...restored,...nextRestricted];
     // Tombstones remove deleted leads from stale device caches before any background upsert.
     if(deletedLeadIds.size){db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));for(const id of deletedLeadIds)suppressLeadChildren(db,id);}
+    // Visibility filtering and tombstone suppression can shrink/reorder arrays.
+    // Rebuild ID indexes only after those mutations so background pagination never
+    // writes a cloud row into a stale array position or duplicates a cached record.
+    for(const key of Object.keys(types)){
+      dbIndex[key]=new Map((db[key]||[]).map((item,index)=>[item.id,index]));
+    }
     const initCacheSaved=safeCacheSave(db);
     if(initCacheSaved){try{localStorage.setItem(tombstoneCheckpointKey,tombstoneScanStartedAt);}catch(err){console.warn('Tombstone checkpoint save failed; next login will repeat the safe overlap:',err)}}
     window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;ready=true;window.srCloudReady=true;
