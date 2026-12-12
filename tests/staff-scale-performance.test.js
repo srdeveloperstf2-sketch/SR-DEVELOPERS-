@@ -85,3 +85,12 @@ test('archived leads are export-only and cannot be restored from Cloud Sync', ()
 test('child ownership and visibility resolve both lead and lead_id relationships', () => {
   assert.equal((cloud.match(/const leadId=item\\.lead\\|\\|item\\.lead_id/g) || []).length, 3);
 });
+
+
+test('authenticated Cloud Sync has SELECT access to every tombstone checkpoint column', () => {
+  const archive = fs.readFileSync('supabase/deleted_leads_archive_migration.sql', 'utf8');
+  const existingInstall = fs.readFileSync('supabase/51_disable_archived_lead_restore.sql', 'utf8');
+  const grant = /grant select \(record_id, record_type, deleted_at\) on public\.crm_record_tombstones to authenticated/i;
+  assert.match(archive, grant);
+  assert.match(existingInstall, grant);
+});
