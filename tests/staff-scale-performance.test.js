@@ -51,3 +51,15 @@ test('archiving a lead cancels its native and browser reminder timers', () => {
   assert.match(app, /browserReminderTimers\.get\(timerKey\)/);
   assert.match(app, /browserReminderTimers\.set\(timerKey,timer\)/);
 });
+
+
+test('tombstones use one full bootstrap then an indexed incremental checkpoint', () => {
+  assert.match(cloud, /srcrm_tombstone_checkpoint_v1:/);
+  assert.match(cloud, /tombstoneScanStartedAt/);
+  assert.match(cloud, /tombstoneQuery\.gte\('deleted_at',tombstoneSince\)/);
+  assert.match(cloud, /\.gte\('deleted_at',tombstoneSince\).*\.order\('deleted_at'/);
+  assert.match(cloud, /localStorage\.setItem\(tombstoneCheckpointKey,refreshStartedAt\)/);
+  assert.match(cloud, /initCacheSaved\)\{try\{localStorage\.setItem\(tombstoneCheckpointKey,tombstoneScanStartedAt\)/);
+  assert.match(migration, /crm_record_tombstones_type_deleted_record_idx/);
+  assert.match(migration, /\(record_type, deleted_at, record_id\)/);
+});
