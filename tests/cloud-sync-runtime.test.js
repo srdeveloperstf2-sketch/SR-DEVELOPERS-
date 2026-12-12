@@ -105,3 +105,12 @@ test('incremental refresh removes cached rows when reporting access is revoked',
   assert.ok(visibilityBlock >= 0 && quarantineBlock > visibilityBlock && removalBlock > quarantineBlock,
     'rows that become inaccessible must be quarantined and removed from active staff cache');
 });
+
+test('incremental refresh uses the current server-side role and active profile', () => {
+  const refreshStart = source.indexOf('async function refreshFromCloud(){');
+  const profileRefresh = source.indexOf('profile={...profile,...latestSelf};', refreshStart);
+  const roleDerivation = source.indexOf("const currentRole=String(profile?.role||'')", refreshStart);
+  const inactiveGuard = source.indexOf("if(!latestSelf)throw new Error('आपका कर्मचारी प्रोफ़ाइल सक्रिय नहीं है।", refreshStart);
+  assert.ok(refreshStart >= 0 && inactiveGuard > refreshStart && profileRefresh > inactiveGuard && roleDerivation > profileRefresh,
+    'refresh must reject inactive/missing staff and recalculate permissions from the latest server-side role');
+});
