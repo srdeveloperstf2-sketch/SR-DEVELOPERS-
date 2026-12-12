@@ -73,3 +73,9 @@ test('signed Android release workflow produces and verifies APK plus Play Store 
   assert.match(release, /app-release\.apk/);
   assert.match(release, /actions\/upload-artifact@v4/);
 });
+
+test('archived leads are export-only and cannot be restored from Cloud Sync', () => {
+  const cloud = read('cloud-sync.js');
+  assert.match(cloud, /window\.srCloudListArchivedLeads=listArchivedLeads/);
+  assert.doesNotMatch(cloud, /restoreArchivedLead|srCloudRestoreArchivedLead|restore_crm_record/);
+});
