@@ -96,34 +96,6 @@ begin
 end;
 $$;
 
-create or replace function public.restore_crm_record(p_archive_id uuid)
-returns uuid language plpgsql security definer
-set search_path = pg_catalog, public
-as $$
-declare
-  v_arch public.crm_deleted_records%rowtype;
-begin
-  if auth.uid() is null or public.current_role() is null or not public.is_admin() then
-    raise exception 'Admin access required';
-  end if;
-  select * into v_arch from public.crm_deleted_records
-  where archive_id = p_archive_id for update;
-  if not found then raise exception 'Archived record not found'; end if;
-  delete from public.crm_record_tombstones where record_id=v_arch.record_id;
-  insert into public.crm_records (id, record_type, payload, owner_id, created_by, updated_at)
-  values (v_arch.record_id, v_arch.record_type, v_arch.payload, v_arch.owner_id, v_arch.created_by, now())
-  on conflict (id) do nothing;
-  if not found then raise exception 'A record with this ID already exists; restore cancelled'; end if;
-  delete from public.crm_deleted_records where archive_id = p_archive_id;
-  return v_arch.record_id;
-end;
-$$;
-
-revoke all on function public.archive_crm_record(uuid, text) from public, anon;
-revoke all on function public.restore_crm_record(uuid) from public, anon;
-grant execute on function public.archive_crm_record(uuid, text) to authenticated;
-grant execute on function public.restore_crm_record(uuid) to authenticated;
-
 -- These three malformed records were permanently removed, not put in the restorable archive.
 insert into public.crm_record_tombstones(record_id,record_type,deleted_by)
 values
