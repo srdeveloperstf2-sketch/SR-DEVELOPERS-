@@ -157,6 +157,17 @@ window.srPrintArchivedLeads=()=>{
  w.document.write('<!doctype html><html lang="hi"><head><meta charset="utf-8"><title>Deleted Leads Archive</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#223}h1{font-size:22px}p{color:#555}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #bbb;padding:7px;text-align:left}th{background:#eaf2ed}@media print{button{display:none}}</style></head><body><h1>S.R. Developers CRM — Deleted Leads Archive</h1><p>Total: '+rows.length+' · Exported: '+escHtml(new Date().toLocaleString('en-IN'))+'</p><table><thead><tr><th>#</th><th>Name</th><th>Mobile</th><th>Project</th><th>Deleted By</th><th>Deleted At</th></tr></thead><tbody>'+body+'</tbody></table><script>window.onload=()=>window.print()<\\/script></body></html>');
  w.document.close();
 };
+window.srCancelLeadReminders=async leadId=>{
+ const items=[...(db.followups||[]).filter(x=>x.lead===leadId).map(x=>['followup',x.id]),...(db.visits||[]).filter(x=>x.lead===leadId).map(x=>['visit',x.id])];
+ await Promise.all(items.map(([type,id])=>cancelReminder(type,id)));
+};
+window.addEventListener('sr-cloud-lead-archived',async e=>{
+ const id=e.detail?.recordId;if(!id)return;
+ const reminders=Array.isArray(e.detail?.reminders)?e.detail.reminders:[];
+ await Promise.all(reminders.map(x=>cancelReminder(x.type,x.id)));
+ for(const key of ['followups','visits','bookings','callLogs'])db[key]=(db[key]||[]).filter(x=>x.lead!==id);
+ save();render();
+});
 window.del=async(k,id)=>{
  if(!confirm('इस रिकॉर्ड को हटाएँ?'))return;
  const related=[];

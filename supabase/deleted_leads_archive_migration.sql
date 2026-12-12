@@ -120,9 +120,40 @@ end;
 $$;
 
 revoke all on function public.archive_crm_record(uuid, text) from public, anon;
-revoke all on function public.restore_crm_record(uuid) from public, anon;
+revoke all on function public.restore_crm_record(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.archive_crm_record(uuid, text) to authenticated;
-grant execute on function public.restore_crm_record(uuid) to authenticated;
+-- Permanent deletion archive: restore RPC intentionally has no caller grants.
+
+-- Permanently remove child activity when its parent lead is tombstoned.
+-- This prevents orphan follow-ups, visits, bookings and call logs from appearing
+-- in another employee's CRM after the parent lead is archived.
+create or replace function public.purge_deleted_lead_child_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $
+begin
+  if new.record_type <> 'lead' then return new; end if;
+  delete from public.crm_records
+  where record_type in ('followup','visit','booking','call_log')
+    and payload->>'lead' = new.record_id::text;
+  return new;
+end;
+$;
+
+revoke all on function public.purge_deleted_lead_child_activity() from public, anon, authenticated, service_role;
+drop trigger if exists purge_deleted_lead_child_activity_after_tombstone on public.crm_record_tombstones;
+create trigger purge_deleted_lead_child_activity_after_tombstone
+after insert or update of record_type on public.crm_record_tombstones
+for each row execute function public.purge_deleted_lead_child_activity();
+
+-- One-time cleanup for child rows belonging to leads already archived.
+delete from public.crm_records child
+using public.crm_record_tombstones tombstone
+where tombstone.record_type='lead'
+  and child.record_type in ('followup','visit','booking','call_log')
+  and child.payload->>'lead'=tombstone.record_id::text;
 
 -- These three malformed records were permanently removed, not put in the restorable archive.
 insert into public.crm_record_tombstones(record_id,record_type,deleted_by)
