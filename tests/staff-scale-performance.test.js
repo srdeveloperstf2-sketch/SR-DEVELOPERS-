@@ -79,3 +79,8 @@ test('archived leads are export-only and cannot be restored from Cloud Sync', ()
   assert.match(cloud, /window\.srCloudListArchivedLeads=listArchivedLeads/);
   assert.doesNotMatch(cloud, /restoreArchivedLead|srCloudRestoreArchivedLead|restore_crm_record/);
 });
+
+
+test('child ownership and visibility resolve both lead and lead_id relationships', () => {
+  assert.equal((cloud.match(/const leadId=item\.lead\|\|item\.lead_id/g) || []).length, 3);
+});
