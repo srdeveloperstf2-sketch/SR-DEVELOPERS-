@@ -36,7 +36,11 @@
         // Tombstones are authoritative across every sync path, not only background migration.
         if(key==='leads'&&deletedLeadIds.has(item.id))continue;
         const parentLeadId=item.lead||item.lead_id;
-        if(['followups','visits','bookings','callLogs'].includes(key)&&parentLeadId&&deletedLeadIds.has(String(parentLeadId)))continue;
+        const isLeadChild=['followups','visits','bookings','callLogs'].includes(key);
+        // A child without a resolvable parent must never be uploaded: otherwise
+        // its deletion state cannot be checked against the authoritative tombstones.
+        if(isLeadChild&&!parentLeadId)continue;
+        if(isLeadChild&&deletedLeadIds.has(String(parentLeadId)))continue;
         const ownerId=ownerFor(key,item,db);
         // Never try to upload another employee's locally cached records.
         // Supabase RLS allows only the signed-in user, Admin, or visible team owners.
