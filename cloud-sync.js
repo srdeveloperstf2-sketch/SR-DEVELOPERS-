@@ -6,8 +6,10 @@
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
   function suppressLeadChildren(db,leadId){
     const id=String(leadId||'');if(!id)return;
+    const followupIds=(db.followups||[]).filter(item=>String(item.lead||item.lead_id||'')===id).map(item=>item.id).filter(Boolean);
+    const visitIds=(db.visits||[]).filter(item=>String(item.lead||item.lead_id||'')===id).map(item=>item.id).filter(Boolean);
     for(const key of ['followups','visits','bookings','callLogs'])db[key]=(db[key]||[]).filter(item=>String(item.lead||item.lead_id||'')!==id);
-    window.dispatchEvent(new CustomEvent('sr-cancel-lead-reminders',{detail:{leadId:id}}));
+    window.dispatchEvent(new CustomEvent('sr-cancel-lead-reminders',{detail:{leadId:id,followupIds,visitIds}}));
   }
   const normalize=(item)=>({...item,id:item.id||uuid()});
   function ownerFor(key,item,db){
