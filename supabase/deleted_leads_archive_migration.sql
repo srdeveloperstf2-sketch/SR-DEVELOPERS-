@@ -64,6 +64,8 @@ drop trigger if exists crm_records_prevent_tombstone_resurrection on public.crm_
 create trigger crm_records_prevent_tombstone_resurrection
 before insert or update on public.crm_records
 for each row execute function public.prevent_crm_record_tombstone_resurrection();
+-- Trigger-only function: prevent direct RPC execution by API roles.
+revoke execute on function public.prevent_crm_record_tombstone_resurrection() from public, anon, authenticated;
 
 create or replace function public.archive_crm_record(p_record_id uuid, p_record_type text)
 returns uuid language plpgsql security definer
@@ -94,7 +96,12 @@ begin
   delete from public.crm_records where id = v_row.id and record_type = v_row.record_type;
   return v_archive_id;
 end;
-$$;
+$;
+
+-- This privileged operation is callable only by authenticated staff; the function body
+-- independently enforces active profile and record/team ownership.
+revoke execute on function public.archive_crm_record(uuid, text) from public, anon;
+grant execute on function public.archive_crm_record(uuid, text) to authenticated;
 
 -- These three malformed records were permanently removed, not put in the restorable archive.
 insert into public.crm_record_tombstones(record_id,record_type,deleted_by)
