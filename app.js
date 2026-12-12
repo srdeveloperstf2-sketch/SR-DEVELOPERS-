@@ -39,10 +39,19 @@ async function askReminderPermission(){
 }
 function reminderId(type,id){let s=type+':'+id,h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)%2000000000+1}
 function reminderIds(type,id,count=36){return Array.from({length:count},(_,i)=>reminderId(type,id+'-'+i))}
+const browserReminderTimers=new Map();
 async function cancelReminder(type,id){
+ const timerKey=type+':'+id;
+ const timer=browserReminderTimers.get(timerKey);
+ if(timer){clearTimeout(timer);browserReminderTimers.delete(timerKey);}
  const plugin=getLocalNotifications();if(!plugin)return;
  try{await plugin.cancel({notifications:reminderIds(type,id).map(id=>({id}))})}catch(e){console.warn('Reminder cancel:',e)}
 }
+window.addEventListener('sr-cancel-lead-reminders',event=>{
+ const detail=event?.detail||{};
+ for(const id of detail.followupIds||[])void cancelReminder('followup',id);
+ for(const id of detail.visitIds||[])void cancelReminder('visit',id);
+});
 async function scheduleReminder(type,item,mins){
  if(mins===-1||mins===undefined||mins===null)return {ok:true,skipped:true};
  const eventAt=new Date(item.when).getTime();
@@ -66,7 +75,10 @@ async function scheduleReminder(type,item,mins){
  if('Notification'in window&&Notification.permission==='granted'){
   const delay=at-Date.now();
   if(delay>2147480000)return {ok:false,reason:'too_far'};
-  setTimeout(()=>{if(Date.now()>=at)new Notification(title,{body,tag:type+'-'+item.id,silent:false})},delay);
+  const timerKey=type+':'+item.id;
+  const prior=browserReminderTimers.get(timerKey);if(prior)clearTimeout(prior);
+  const timer=setTimeout(()=>{browserReminderTimers.delete(timerKey);if(Date.now()>=at)new Notification(title,{body,tag:type+'-'+item.id,silent:false})},delay);
+  browserReminderTimers.set(timerKey,timer);
   return {ok:true,browser:true};
  }
  return {ok:false,reason:'permission'};
