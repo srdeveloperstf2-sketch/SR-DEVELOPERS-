@@ -1,7 +1,7 @@
 (() => {
   const types={leads:'lead',followups:'followup',visits:'visit',bookings:'booking',attendance:'attendance',callLogs:'call_log',inventory:'inventory',payments:'payment',partners:'partner',partnerPayouts:'partner_payout',messages:'message',resources:'resource'};
   const reverse=Object.fromEntries(Object.entries(types).map(([k,v])=>[v,k]));
-  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set(),lastRefreshAt=null,refreshCheckpointKey=null;
+  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set(),lastRefreshAt=null,refreshCheckpointKey=null,tombstoneCheckpointKey=null;
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
   function suppressLeadChildren(db,leadId){
@@ -122,14 +122,20 @@
     return data;
   }
   async function init(supabase,userData,profileData){
-    client=supabase;user=userData;profile=profileData;ready=false;refreshCheckpointKey='srcrm_refresh_checkpoint_v1:'+user.id;
+    client=supabase;user=userData;profile=profileData;ready=false;refreshCheckpointKey='srcrm_refresh_checkpoint_v1:'+user.id;tombstoneCheckpointKey='srcrm_tombstone_checkpoint_v1:'+user.id;
     try{lastRefreshAt=localStorage.getItem(refreshCheckpointKey)||new Date(Date.now()-60000).toISOString();}catch(_){lastRefreshAt=new Date(Date.now()-60000).toISOString();}
     window.srCloudReady=false;
+    // A first-ever login performs one complete tombstone bootstrap. Later logins
+    // read only the small overlap since the last cache-confirmed tombstone checkpoint.
+    const tombstoneScanStartedAt=new Date().toISOString();
+    let tombstoneSince=null;
+    try{const saved=localStorage.getItem(tombstoneCheckpointKey);if(saved&&Number.isFinite(Date.parse(saved)))tombstoneSince=new Date(Date.parse(saved)-60000).toISOString();}catch(_){}
     // Start independent login-critical reads together to avoid serial network round trips.
-    // Do not defer the complete tombstone set: it must be authoritative before local sync.
+    const tombstoneQuery=client.from('crm_record_tombstones').select('record_id,record_type,deleted_at').eq('record_type','lead');
+    if(tombstoneSince)tombstoneQuery.gte('deleted_at',tombstoneSince);
     const [profilesResult,deletedFirst,first]=await Promise.all([
       client.from('profiles').select('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active').eq('is_active',true),
-      client.from('crm_record_tombstones').select('record_id,record_type').eq('record_type','lead').order('record_id',{ascending:true}).range(0,499),
+      tombstoneQuery.order('deleted_at',{ascending:true}).order('record_id',{ascending:true}).range(0,499),
       client.from('crm_records').select('id,record_type,payload,owner_id,created_by,updated_at').order('id',{ascending:true}).range(0,49)
     ]);
     const {data:profiles,error:profilesError}=profilesResult;
@@ -165,8 +171,8 @@
     let deletedPage=deletedFirst.data||[];
     for(const item of deletedPage)if(item.record_id)deletedLeadIds.add(item.record_id);
     for(let from=500;deletedPage.length===500;from+=500){
-      const next=await client.from('crm_record_tombstones').select('record_id,record_type')
-        .eq('record_type','lead').order('record_id',{ascending:true}).range(from,from+499);
+      const next=await client.from('crm_record_tombstones').select('record_id,record_type,deleted_at')
+        .eq('record_type','lead').gte('deleted_at',tombstoneSince||'1970-01-01T00:00:00.000Z').order('deleted_at',{ascending:true}).order('record_id',{ascending:true}).range(from,from+499);
       if(next.error)throw new Error('Cloud deleted-lead state load failed: '+next.error.message);
       deletedPage=next.data||[];
       for(const item of deletedPage)if(item.record_id)deletedLeadIds.add(item.record_id);
@@ -232,7 +238,8 @@
     db._restrictedCache=[...restored,...nextRestricted];
     // Tombstones remove deleted leads from stale device caches before any background upsert.
     if(deletedLeadIds.size){db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));for(const id of deletedLeadIds)suppressLeadChildren(db,id);}
-    safeCacheSave(db);
+    const initCacheSaved=safeCacheSave(db);
+    if(initCacheSaved){try{localStorage.setItem(tombstoneCheckpointKey,tombstoneScanStartedAt);}catch(err){console.warn('Tombstone checkpoint save failed; next login will repeat the safe overlap:',err)}}
     window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;window.srCloudRestoreArchivedLead=restoreArchivedLead;ready=true;window.srCloudReady=true;
     try{
       if(tombstoneChannel)client.removeChannel(tombstoneChannel);
@@ -387,13 +394,17 @@
         if((page||[]).length<pageSize)break;
         from+=pageSize;
       }
-      // Refresh authoritative lead tombstones too, so deleted leads never reappear.
+      // Read only tombstones newer than the last cache-confirmed checkpoint.
+      // The 60-second overlap handles timestamp ties/retries without rescanning history.
       let tombFrom=0;
+      let tombstonePage;
+      const tombstoneSince=(()=>{try{const saved=localStorage.getItem(tombstoneCheckpointKey);return saved&&Number.isFinite(Date.parse(saved))?new Date(Date.parse(saved)-60000).toISOString():'1970-01-01T00:00:00.000Z';}catch(_){return '1970-01-01T00:00:00.000Z';}})();
       while(true){
-        const {data:page,error}=await client.from('crm_record_tombstones').select('record_id,record_type')
-          .eq('record_type','lead').order('record_id',{ascending:true}).range(tombFrom,tombFrom+499);
+        const {data:page,error}=await client.from('crm_record_tombstones').select('record_id,record_type,deleted_at')
+          .eq('record_type','lead').gte('deleted_at',tombstoneSince).order('deleted_at',{ascending:true}).order('record_id',{ascending:true}).range(tombFrom,tombFrom+499);
         if(error)throw new Error('Deleted lead state refresh failed: '+error.message);
-        for(const item of(page||[])){
+        tombstonePage=page||[];
+        for(const item of tombstonePage){
           if(item.record_id&&!deletedLeadIds.has(item.record_id)){
             deletedLeadIds.add(item.record_id);
             const before=(db.leads||[]).length;
@@ -402,15 +413,15 @@
             if(db.leads.length!==before)removed++;
           }
         }
-        if((page||[]).length<500)break;
+        if(tombstonePage.length<500)break;
         tombFrom+=500;
       }
-      // Advance the watermark only after every page and tombstone query succeeds.
+      // Advance both watermarks only after every page and the local cache save succeeds.
       // Updates arriving after refreshStartedAt remain eligible for the next refresh.
       if(!safeCacheSave(db))throw new Error('Local CRM cache save नहीं हुआ; refresh checkpoint आगे नहीं बढ़ाया गया।');
       // Persist the per-user checkpoint only after the updated CRM cache is saved.
       // The 60-second overlap makes retries idempotent when the checkpoint write fails.
-      try{localStorage.setItem(refreshCheckpointKey,refreshStartedAt);}catch(err){throw new Error('Refresh checkpoint save failed; retry सुरक्षित है: '+(err?.message||String(err)));}
+      try{localStorage.setItem(refreshCheckpointKey,refreshStartedAt);localStorage.setItem(tombstoneCheckpointKey,refreshStartedAt);}catch(err){throw new Error('Refresh checkpoint save failed; retry सुरक्षित है: '+(err?.message||String(err)));}
       lastRefreshAt=refreshStartedAt;
       window.srRender?.();
       window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:{updated,removed}}));
