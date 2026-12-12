@@ -374,6 +374,32 @@
     refreshInFlight=(async()=>{
       const db=window.srDb;
       if(!db)throw new Error('CRM data अभी तैयार नहीं है।');
+      // Refresh the reporting tree before applying changed rows. A manager/team
+      // assignment can change while the app stays open; stale access lists must
+      // not keep former team members' records visible on this device.
+      const {data:latestProfiles,error:latestProfilesError}=await client.from('profiles')
+        .select('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active')
+        .eq('is_active',true);
+      if(latestProfilesError)throw new Error('Staff access refresh failed: '+latestProfilesError.message);
+      profileByName=new Map((latestProfiles||[]).map(p=>[String(p.full_name||'').trim().toLowerCase(),p.id]));
+      window.srEmployeeDirectory=latestProfiles||[];
+      const currentRole=String(profile?.role||'').trim().toLowerCase().replace(/[\\s-]+/g,'_');
+      const refreshedAllowed=new Set([user.id]);
+      if(currentRole==='admin') (latestProfiles||[]).forEach(p=>refreshedAllowed.add(p.id));
+      else {
+        const visible=[...(latestProfiles||[]),{...profile,id:user.id}];
+        let changed=true;
+        while(changed){
+          changed=false;
+          for(const p of visible){
+            if(refreshedAllowed.has(p.id))continue;
+            const isTeamLeaderMember=currentRole==='team_leader'&&p.team_leader_id===user.id;
+            const reportsToVisible=currentRole==='manager'&&(refreshedAllowed.has(p.manager_id)||refreshedAllowed.has(p.team_leader_id));
+            if(isTeamLeaderMember||reportsToVisible){refreshedAllowed.add(p.id);changed=true;}
+          }
+        }
+      }
+      accessibleOwnerIds=refreshedAllowed;
       const pageSize=100;let from=0,updated=0,removed=0;
       const since=new Date(new Date(lastRefreshAt||0).getTime()-60000).toISOString();
       const refreshStartedAt=new Date().toISOString();
