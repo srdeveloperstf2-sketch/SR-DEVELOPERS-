@@ -379,6 +379,7 @@
       const refreshStartedAt=new Date().toISOString();
       const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
       const indexes=Object.fromEntries(Object.keys(types).map(key=>[key,new Map((db[key]||[]).map((item,index)=>[item.id,index]))]));
+      const newlyRestricted=[];
       const canSee=(key,item)=>{
         if(isAdmin())return true;
         if(item.created_by===user.id||item.createdById===user.id)return true;
@@ -401,7 +402,17 @@
         for(const row of(page||[])){
           const key=reverse[row.record_type];if(!key)continue;
           const payload={...(row.payload||{}),id:row.id,owner_id:row.owner_id,created_by:row.created_by};
-          if(!canSee(key,payload))continue;
+          const existingIndex=indexes[key].get(row.id);
+          if(!canSee(key,payload)){
+            // If ownership/reporting access was revoked, do not leave an old
+            // locally cached copy visible in the active staff workspace.
+            if(existingIndex!==undefined)newlyRestricted.push({key,item:db[key][existingIndex]});
+            continue;
+          }
+          const restrictedCache=db._restrictedCache||(db._restrictedCache=[]);
+          for(let i=restrictedCache.length-1;i>=0;i--){
+            if(restrictedCache[i]?.key===key&&restrictedCache[i]?.item?.id===row.id)restrictedCache.splice(i,1);
+          }
           if(key==='leads'&&deletedLeadIds.has(row.id))continue;
           const parentLeadId=payload.lead||payload.lead_id;
           if(['followups','visits','bookings','callLogs'].includes(key)&&parentLeadId&&deletedLeadIds.has(String(parentLeadId)))continue;
@@ -412,6 +423,16 @@
         }
         if((page||[]).length<pageSize)break;
         from+=pageSize;
+      }
+      if(newlyRestricted.length){
+        const restrictedCache=db._restrictedCache||(db._restrictedCache=[]);
+        const restrictedIds=new Set(newlyRestricted.map(x=>x.key+'|'+x.item.id));
+        for(const entry of newlyRestricted){
+          if(!restrictedCache.some(x=>x.key===entry.key&&x.item?.id===entry.item.id))restrictedCache.push(entry);
+        }
+        for(const key of Object.keys(types)){
+          db[key]=(db[key]||[]).filter(item=>!restrictedIds.has(key+'|'+item.id));
+        }
       }
       // Read only tombstones newer than the last cache-confirmed checkpoint.
       // The 60-second overlap handles timestamp ties/retries without rescanning history.
