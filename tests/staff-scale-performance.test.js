@@ -26,6 +26,14 @@ test('staff-scale indexes are additive and do not weaken RLS', () => {
   assert.doesNotMatch(migration, /drop policy|disable row level security|grant .* to anon/i);
 });
 
+test('background hydration rebuilds ID indexes after cache visibility filtering', () => {
+  const filterAt = cloud.indexOf('db[key]=keep;');
+  const rebuildAt = cloud.indexOf('dbIndex[key]=new Map((db[key]||[]).map((item,index)=>[item.id,index]));');
+  const saveAt = cloud.indexOf('const initCacheSaved=safeCacheSave(db);');
+  assert.ok(filterAt >= 0 && rebuildAt > filterAt && saveAt > rebuildAt,
+    'ID indexes must be rebuilt after visibility filtering and before cache save/background pagination');
+});
+
 test('archived lead tombstones suppress stale rows in background hydration', () => {
   assert.match(cloud, /if\(key==='leads'&&deletedLeadIds\.has\(row\.id\)\)continue/);
   assert.match(cloud, /\['followups','visits','bookings','callLogs'\]\.includes\(key\)&&parentLeadId&&deletedLeadIds\.has\(String\(parentLeadId\)\)\)continue/);
