@@ -95,7 +95,7 @@
         ]);
         if(tombstoneError||archiveError||!tombstone||!archived?.length){
           remaining.push(item);
-          const message='Cloud archive was not confirmed for lead '+item.id+'; delete remains queued.';
+          const message='Cloud archive was not confirmed for record '+item.id+' ('+type+'); delete remains queued.';
           console.error(message,tombstoneError||archiveError||'No archive/tombstone found');
           window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:message}));
         }
