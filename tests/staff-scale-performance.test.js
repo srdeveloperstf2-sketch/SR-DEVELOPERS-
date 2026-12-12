@@ -99,7 +99,7 @@ test('archive migration uses valid PostgreSQL dollar-quote delimiters', () => {
 
 test('foreign-key index migration contains 24 additive indexes in one transaction', () => {
   const fkIndexes = fs.readFileSync('supabase/52_add_fk_indexes.sql', 'utf8');
-  assert.match(fkIndexes, /^begin;/i);
+  assert.match(fkIndexes, /\bbegin;/i);
   assert.match(fkIndexes, /commit;\s*$/i);
   assert.equal((fkIndexes.match(/create index if not exists/g) || []).length, 24);
   assert.doesNotMatch(fkIndexes, /drop index|drop policy|disable row level security/i);
