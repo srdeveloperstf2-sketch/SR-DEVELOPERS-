@@ -9,6 +9,7 @@ function makeHarness() {
   const values = new Map();
   let failCheckpointWrites = false;
   const events = [];
+  let tombstoneQueries = 0;
   const liveLead = { id: 'live-lead', record_type: 'lead', owner_id: 'staff-1', created_by: 'staff-1', payload: { name: 'Live customer', assigned: 'Staff One' }, updated_at: new Date().toISOString() };
   const archivedLead = { id: 'archived-lead', record_type: 'lead', owner_id: 'staff-1', created_by: 'staff-1', payload: { name: 'Archived customer', assigned: 'Staff One' }, updated_at: new Date().toISOString() };
   const archivedChild = { id: 'archived-followup', record_type: 'followup', owner_id: 'staff-1', created_by: 'staff-1', payload: { lead: 'archived-lead', notes: 'Do not show' }, updated_at: new Date().toISOString() };
@@ -24,7 +25,7 @@ function makeHarness() {
       let data = [];
       if (this.table === 'profiles') data = [{ id: 'staff-1', employee_code: 'SRD0001', full_name: 'Staff One', role: 'admin', is_active: true }];
       if (this.table === 'crm_records' && this.filters.some(x => x[0] === 'gte')) data = [liveLead, archivedLead, archivedChild];
-      if (this.table === 'crm_record_tombstones' && this.filters.some(x => x[0] === 'gte')) data = [{ record_id: 'archived-lead', record_type: 'lead', deleted_at: new Date().toISOString() }];
+      if (this.table === 'crm_record_tombstones') { tombstoneQueries++; if (tombstoneQueries > 1) data = [{ record_id: 'archived-lead', record_type: 'lead', deleted_at: new Date().toISOString() }]; }
       return Promise.resolve({ data, error: null, count: null }).then(resolve, reject);
     }
   }
