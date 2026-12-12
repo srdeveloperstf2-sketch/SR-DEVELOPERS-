@@ -381,6 +381,11 @@
         .select('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active')
         .eq('is_active',true);
       if(latestProfilesError)throw new Error('Staff access refresh failed: '+latestProfilesError.message);
+      const latestSelf=(latestProfiles||[]).find(p=>p.id===user.id);
+      if(!latestSelf)throw new Error('आपका कर्मचारी प्रोफ़ाइल सक्रिय नहीं है। कृपया Admin से संपर्क करें।');
+      // Apply role and reporting changes for the signed-in employee too; using
+      // the login-time profile here could preserve elevated client-side visibility.
+      profile={...profile,...latestSelf};
       profileByName=new Map((latestProfiles||[]).map(p=>[String(p.full_name||'').trim().toLowerCase(),p.id]));
       window.srEmployeeDirectory=latestProfiles||[];
       const currentRole=String(profile?.role||'').trim().toLowerCase().replace(/[\\s-]+/g,'_');
