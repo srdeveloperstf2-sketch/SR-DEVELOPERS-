@@ -38,3 +38,16 @@ test('refresh checkpoint is per-user and advances only after cache persistence',
   assert.ok(cloud.indexOf('safeCacheSave(db))throw new Error') < cloud.indexOf('localStorage.setItem(refreshCheckpointKey,refreshStartedAt)'));
   assert.match(cloud, /getTime\(\)-60000/);
 });
+
+
+test('archiving a lead cancels its native and browser reminder timers', () => {
+  const app = fs.readFileSync('app.js', 'utf8');
+  assert.match(cloud, /followupIds=.*map\(item=>item\.id\)/);
+  assert.match(cloud, /visitIds=.*map\(item=>item\.id\)/);
+  assert.match(cloud, /sr-cancel-lead-reminders/);
+  assert.match(app, /addEventListener\('sr-cancel-lead-reminders'/);
+  assert.match(app, /cancelReminder\('followup',id\)/);
+  assert.match(app, /cancelReminder\('visit',id\)/);
+  assert.match(app, /browserReminderTimers\.get\(timerKey\)/);
+  assert.match(app, /browserReminderTimers\.set\(timerKey,timer\)/);
+});
