@@ -114,3 +114,9 @@ test('incremental refresh uses the current server-side role and active profile',
   assert.ok(refreshStart >= 0 && inactiveGuard > refreshStart && profileRefresh > inactiveGuard && roleDerivation > profileRefresh,
     'refresh must reject inactive/missing staff and recalculate permissions from the latest server-side role');
 });
+
+test('incremental access refresh normalizes spaced and hyphenated role names', () => {
+  const refreshStart = source.indexOf('async function refreshFromCloud(){');
+  const roleLine = source.slice(refreshStart, source.indexOf('const refreshedAllowed', refreshStart));
+  assert.match(roleLine, /replace\(\/\[\\s-\]\+\/g,'_ '\)/);
+});
