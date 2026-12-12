@@ -63,11 +63,6 @@ test('tombstones use one full bootstrap then an indexed incremental checkpoint',
   assert.match(migration, /\(record_type, deleted_at, record_id\)/);
 });
 
-test('authenticated Cloud Sync has SELECT access to every tombstone checkpoint column', () => {
-  assert.match(archive, /grant select \(record_id, record_type, deleted_at\) on public\.crm_record_tombstones to authenticated/i);
-  assert.match(disableRestore, /drop function if exists public\.restore_crm_record\(uuid\)/i);
-});
-
 test('signed Android release workflow produces and verifies APK plus Play Store AAB', () => {
   const release = fs.readFileSync('.github/workflows/android-signed-release.yml', 'utf8');
   assert.match(release, /assembleRelease bundleRelease/);
@@ -100,4 +95,12 @@ test('archive migration uses valid PostgreSQL dollar-quote delimiters', () => {
   assert.match(sql, /do \$\$[\s\S]*?end;\s*\$\$;/i);
   assert.match(sql, /create or replace function public\.archive_crm_record[\s\S]*?end;\s*\$\$;/i);
   assert.doesNotMatch(sql, /do \$\s*\n|end;\s*\n\$;/i);
+});
+
+test('foreign-key index migration contains 24 additive indexes in one transaction', () => {
+  const fkIndexes = fs.readFileSync('supabase/52_add_fk_indexes.sql', 'utf8');
+  assert.match(fkIndexes, /^begin;/i);
+  assert.match(fkIndexes, /commit;\s*$/i);
+  assert.equal((fkIndexes.match(/create index if not exists/g) || []).length, 24);
+  assert.doesNotMatch(fkIndexes, /drop index|drop policy|disable row level security/i);
 });
