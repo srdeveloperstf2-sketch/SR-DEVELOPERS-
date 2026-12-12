@@ -388,7 +388,7 @@
       profile={...profile,...latestSelf};
       profileByName=new Map((latestProfiles||[]).map(p=>[String(p.full_name||'').trim().toLowerCase(),p.id]));
       window.srEmployeeDirectory=latestProfiles||[];
-      const currentRole=String(profile?.role||'').trim().toLowerCase().replace(/[\\s-]+/g,'_');
+      const currentRole=String(profile?.role||'').trim().toLowerCase().replace(/[\s-]+/g,'_');
       const refreshedAllowed=new Set([user.id]);
       if(currentRole==='admin') (latestProfiles||[]).forEach(p=>refreshedAllowed.add(p.id));
       else {
