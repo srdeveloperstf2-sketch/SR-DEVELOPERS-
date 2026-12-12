@@ -71,6 +71,12 @@ test('cloud sync does not upload inaccessible owner records', () => {
   assert.match(cloud, /Fail closed if a parent lead is not hydrated/);
 });
 
+test('cloud sync fails closed for child activity with missing parent lead', () => {
+  assert.match(cloud, /const isLeadChild=\['followups','visits','bookings','callLogs'\]\.includes\(key\)/);
+  assert.match(cloud, /if\(isLeadChild&&!parentLeadId\)continue/);
+  assert.match(cloud, /if\(isLeadChild&&deletedLeadIds\.has\(String\(parentLeadId\)\)\)continue/);
+});
+
 test('device token endpoint validates login and active profile', () => {
   assert.match(registerPush, /auth\.getUser\(\)/);
   assert.match(registerPush, /Active CRM staff account required/);
