@@ -77,14 +77,18 @@
     for(const item of pending){
       const type=types[item.key];
       if(!type||!item.id){remaining.push(item);const message='Invalid pending CRM delete entry retained for repair.';console.error(message,item);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:message}));continue;}
-      const result=item.key==='leads'
+      const archiveKeys=['leads','followups','visits','bookings','callLogs'];
+      // Keep lead-linked activity in the protected archive as well; hard-deleting
+      // child rows loses call/follow-up history and can leave broken references.
+      const shouldArchive=archiveKeys.includes(item.key);
+      const result=shouldArchive
         ? await client.rpc('archive_crm_record',{p_record_id:item.id,p_record_type:type})
         : await client.from('crm_records').delete().eq('id',item.id).eq('record_type',type);
       if(result.error){remaining.push(item);console.error('CRM cloud delete/archive:',result.error.message);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:'Cloud delete/archive failed: '+result.error.message}));continue;}
-      if(item.key==='leads'&&!result.data){
+      if(shouldArchive&&!result.data){
         const [{data:tombstone,error:tombstoneError},{data:archived,error:archiveError}]=await Promise.all([
-          client.from('crm_record_tombstones').select('record_id').eq('record_id',item.id).eq('record_type','lead').maybeSingle(),
-          client.from('crm_deleted_records').select('archive_id').eq('record_id',item.id).eq('record_type','lead').limit(1)
+          client.from('crm_record_tombstones').select('record_id').eq('record_id',item.id).eq('record_type',type).maybeSingle(),
+          client.from('crm_deleted_records').select('archive_id').eq('record_id',item.id).eq('record_type',type).limit(1)
         ]);
         if(tombstoneError||archiveError||!tombstone||!archived?.length){
           remaining.push(item);
