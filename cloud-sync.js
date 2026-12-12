@@ -16,7 +16,8 @@
     const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
     if(key==='leads') return item.owner_id||item.ownerId||byName(item.assigned)||user.id;
     if(['followups','visits','bookings'].includes(key)){
-      const lead=(db.leads||[]).find(x=>x.id===item.lead);
+      const leadId=item.lead||item.lead_id;
+      const lead=(db.leads||[]).find(x=>x.id===leadId);
       // Fail closed if a parent lead is not hydrated: do not silently reassign
       // child activity to the current user during background migration.
       return item.owner_id||item.ownerId||(lead?(lead.owner_id||lead.ownerId||byName(lead.assigned)):null)||null;
@@ -209,7 +210,8 @@
       const byNameLocal=name=>profileByName.get(String(name||'').trim().toLowerCase());
       let owner=item.owner_id||item.ownerId||byNameLocal(item.assigned);
       if(!owner&&['followups','visits','bookings'].includes(key)){
-        const lead=(db.leads||[]).find(x=>x.id===item.lead);
+        const leadId=item.lead||item.lead_id;
+        const lead=(db.leads||[]).find(x=>x.id===leadId);
         owner=lead?.owner_id||lead?.ownerId||byNameLocal(lead?.assigned)||lead?.created_by;
       }
       return !!owner&&accessibleOwnerIds.has(owner);
@@ -360,7 +362,8 @@
         if(item.created_by===user.id||item.createdById===user.id)return true;
         let owner=item.owner_id||item.ownerId||byName(item.assigned);
         if(!owner&&['followups','visits','bookings'].includes(key)){
-          const lead=(db.leads||[]).find(x=>x.id===item.lead);
+          const leadId=item.lead||item.lead_id;
+          const lead=(db.leads||[]).find(x=>x.id===leadId);
           owner=lead?.owner_id||lead?.ownerId||byName(lead?.assigned)||lead?.created_by;
         }
         return !!owner&&accessibleOwnerIds.has(owner);
