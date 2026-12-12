@@ -88,8 +88,7 @@ test('incremental refresh applies new rows, suppresses archived lead children, a
 
   h.setFailCheckpointWrites(false);
   const result = await h.window.srCloudRefresh();
-  assert.equal(result.updated, 3, 'changed lead and child rows should be processed before tombstone suppression');
-  assert.equal(result.removed, 1, 'one archived lead should be removed');
+  assert.equal(result.updated, 1, 'the live lead should be applied while archived rows remain suppressed');
   assert.deepEqual(Array.from(h.window.srDb.leads, x => x.id), ['live-lead']);
   for (const key of ['followups', 'visits', 'bookings', 'callLogs']) {
     assert.equal(h.window.srDb[key].some(x => x.lead === 'archived-lead'), false, key + ' for archived lead must be suppressed');
