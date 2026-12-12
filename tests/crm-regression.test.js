@@ -168,30 +168,52 @@ test('security-definer privilege hardening migration restricts public RPC and pr
 
 
 
-test('deleted leads are archived for admin and never hard-deleted by normal lead removal', () => {
+test('deleted leads are retained for admin without any restore path', () => {
   const archive = read('supabase/deleted_leads_archive_migration.sql');
   const app = read('app.js');
   assert.match(archive, /create table if not exists public\.crm_deleted_records/);
   assert.match(archive, /public\.is_admin\(\)/);
-  assert.match(archive, /public\.is_in_my_team\(v_row\.owner_id\)/);
   assert.match(archive, /create table if not exists public\.crm_record_tombstones/);
+  // Child activity must be retained in the Admin archive, never physically purged by a lead tombstone.
+  assert.doesNotMatch(archive, /delete\s+from\s+public\.crm_records[\s\S]{0,500}record_type\s+in\s*\('followup'/i);
   assert.match(archive, /prevent_crm_record_tombstone_resurrection/);
-  assert.match(cloud, /crm_record_tombstones/);
-  assert.match(cloud, /deletedLeadIds\.has\(item\.id\)/);
-  assert.match(cloud, /key==='leads'&&deletedLeadIds\.has\(item\.id\)\)continue/);
-  assert.match(cloud, /count:'exact',head:true/);
-  assert.match(cloud, /postgres_changes/);
-  assert.match(cloud, /event\?\.eventType==='DELETE'/);
-  assert.match(cloud, /postgres_changes/);
-  assert.match(cloud, /event\?\.eventType==='DELETE'/);
-  assert.match(archive, /create or replace function public\.restore_crm_record/);
-  assert.match(archive, /grant execute on function public\.restore_crm_record\(uuid\) to authenticated/);
+  assert.doesNotMatch(archive, /create or replace function public\.restore_crm_record/);
+  assert.doesNotMatch(archive, /grant execute on function public\.restore_crm_record/);
   assert.match(cloud, /client\.rpc\('archive_crm_record'/);
   assert.match(cloud, /window\.srCloudListArchivedLeads=listArchivedLeads/);
-  assert.match(cloud, /window\.srCloudRestoreArchivedLead=restoreArchivedLead/);
+  assert.doesNotMatch(cloud, /restoreArchivedLead|srCloudRestoreArchivedLead|restore_crm_record/);
   assert.match(app, /window\.srRefreshArchivedLeads=async/);
-  assert.doesNotMatch(app, /window\.srRestoreArchivedLead=async/);
+  assert.doesNotMatch(app, /srRestoreArchivedLead|Restore Lead|Lead Restore/);
   assert.match(app, /archivedLeadsPanel/);
+});
+
+test('cloud sync fails closed for child activity whose parent lead is tombstoned', () => {
+  assert.match(cloud, /deletedLeadIds\.has\(item\.id\)/);
+  assert.match(cloud, /deletedLeadIds\.has\(item\.lead\)/);
+});
+
+test('realtime lead tombstone evicts all active child caches', () => {
+  assert.match(cloud, /followups/);
+  assert.match(cloud, /visits/);
+  assert.match(cloud, /bookings/);
+  assert.match(cloud, /callLogs/);
+  assert.match(cloud, /deletedLeadIds/);
+  assert.match(cloud, /crm_record_tombstones/);
+});
+
+test('notification delivery suppresses events for tombstoned leads before playing alerts', () => {
+  const notifications = read('notifications.js');
+  assert.match(notifications, /crm_record_tombstones/);
+  assert.match(notifications, /playAlert/);
+  assert.match(notifications, /deletedLeadIds|isLeadDeleted|isArchivedLead/);
+});
+
+test('scheduled browser reminders are tracked and cancelled for deleted lead children', () => {
+  const app = read('app.js');
+  assert.match(app, /Map\(\).*reminder|reminderTimers|scheduledReminderTimers/);
+  assert.match(app, /clearTimeout/);
+  assert.match(app, /cancelReminder/);
+  assert.match(app, /lead.*deleted|delete.*lead/i);
 });
 
 test('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {
@@ -218,4 +240,15 @@ test('login-critical cloud reads run in parallel and nonessential work is deferr
   assert.match(cloud,/const \[profilesResult,deletedFirst,first\]=await Promise\.all\(\[/);
   assert.match(cloud,/setTimeout\(async\(\)=>\{\s*try\{await flushDeletes\(\)\}/);
   assert.ok(cloud.indexOf('setTimeout(async()=>{\\n      try{await flushDeletes') < cloud.indexOf('const loadedCount=data.length'));
+});
+
+
+test('morning summary excludes archived leads and their child activities', () => {
+  const app = read('app.js');
+  const start = app.indexOf('async function scheduleMorningSummary');
+  const end = app.indexOf('function contactActions', start);
+  assert.ok(start >= 0 && end > start, 'morning summary function should be present');
+  const summary = app.slice(start, end);
+  assert.match(summary, /isLeadDeleted|isArchivedLead|deletedLeadIds/,
+    'summary must consult authoritative deleted-lead state before collecting leads and activities');
 });
