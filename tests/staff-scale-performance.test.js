@@ -94,3 +94,10 @@ test('authenticated Cloud Sync has SELECT access to every tombstone checkpoint c
   assert.match(archive, grant);
   assert.match(existingInstall, grant);
 });
+
+test('archive migration uses valid PostgreSQL dollar-quote delimiters', () => {
+  const sql = fs.readFileSync('supabase/deleted_leads_archive_migration.sql', 'utf8');
+  assert.match(sql, /do \$\$[\s\S]*?end;\s*\$\$;/i);
+  assert.match(sql, /create or replace function public\.archive_crm_record[\s\S]*?end;\s*\$\$;/i);
+  assert.doesNotMatch(sql, /do \$\s*\n|end;\s*\n\$;/i);
+});
