@@ -22,3 +22,16 @@ test('deleted lead child activities are archived, never physically deleted', () 
     'archived record types must not bypass the archive RPC'
   );
 });
+
+test('legacy lead_id links are included in local child cleanup and reminder cancellation', () => {
+  const helperStart = cloud.indexOf('function suppressLeadChildren(');
+  const helperEnd = cloud.indexOf('const normalize=', helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, 'shared child-suppression helper must exist');
+  const helper = cloud.slice(helperStart, helperEnd);
+  assert.match(helper, /item\.lead\|\|item\.lead_id/,
+    'legacy lead_id must resolve to the parent lead');
+  assert.match(helper, /followups.*visits.*bookings.*callLogs/s,
+    'all lead-linked child collections must be filtered');
+  assert.match(helper, /sr-cancel-lead-reminders/,
+    'follow-up and visit reminders must be cancelled when the parent lead is removed');
+});
