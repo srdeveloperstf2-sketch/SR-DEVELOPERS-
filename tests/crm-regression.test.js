@@ -60,6 +60,11 @@ test('cloud sync cache quota failures do not abort initialization', async () => 
   assert.ok(events.includes('sr-local-storage-full'));
 });
 
+test('cloud persistence suppresses child activity for tombstoned parent leads', () => {
+  assert.match(cloud, /\['followups','visits','bookings','callLogs'\]\.includes\(key\)&&parentLeadId&&deletedLeadIds\.has\(String\(parentLeadId\)\)/);
+  assert.match(cloud, /const parentLeadId=item\.lead\|\|item\.lead_id/);
+});
+
 test('cloud sync does not upload inaccessible owner records', () => {
   assert.match(cloud, /const canWriteOwner=ownerId=>!!ownerId/);
   assert.match(cloud, /if\(!canWriteOwner\(ownerId\)\)continue/);
