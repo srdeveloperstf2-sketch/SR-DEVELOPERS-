@@ -307,6 +307,11 @@
             for(const row of (page||[])){
               const key=reverse[row.record_type];if(!key)continue;
               const payload={...row.payload,id:row.id,owner_id:row.owner_id,created_by:row.created_by};
+              // A tombstone must suppress stale leads and all child activity on every
+              // hydration path, including pages loaded after the login screen opens.
+              if(key==='leads'&&deletedLeadIds.has(row.id))continue;
+              const parentLeadId=payload.lead||payload.lead_id;
+              if(['followups','visits','bookings','callLogs'].includes(key)&&parentLeadId&&deletedLeadIds.has(String(parentLeadId)))continue;
               if(!visibleOwner(key,payload)){
                 const stash=db._restrictedCache||(db._restrictedCache=[]);
                 if(!stash.some(x=>x.key===key&&x.item?.id===row.id))stash.push({key,item:payload});
