@@ -118,5 +118,6 @@ test('incremental refresh uses the current server-side role and active profile',
 test('incremental access refresh normalizes spaced and hyphenated role names', () => {
   const refreshStart = source.indexOf('async function refreshFromCloud(){');
   const roleLine = source.slice(refreshStart, source.indexOf('const refreshedAllowed', refreshStart));
-  assert.match(roleLine, /replace\(\/\[\\s-\]\+\/g,'_ '\)/);
+  assert.ok(roleLine.includes("replace(/[\\s-]+/g,'_')"),
+    'role normalization must treat whitespace and hyphens as separators');
 });
