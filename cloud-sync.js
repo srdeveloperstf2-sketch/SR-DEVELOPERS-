@@ -69,6 +69,9 @@
   const DELETE_QUEUE_KEY='srcrm_pending_cloud_deletes_v1';
   function readDeleteQueue(){try{return JSON.parse(localStorage.getItem(DELETE_QUEUE_KEY)||'[]')}catch(_){return []}}
   function writeDeleteQueue(items){localStorage.setItem(DELETE_QUEUE_KEY,JSON.stringify(items))}
+  async function deleteNonLeadRecord(item,type){
+    return await client.from('crm_records').delete().eq('id',item.id).eq('record_type',type);
+  }
   async function flushDeletes(){
     if(!ready||!client||!user)return;
     const pending=readDeleteQueue();
@@ -83,7 +86,7 @@
       const shouldArchive=archiveKeys.includes(item.key);
       const result=shouldArchive
         ? await client.rpc('archive_crm_record',{p_record_id:item.id,p_record_type:type})
-        : await client.from('crm_records').delete().eq('id',item.id).eq('record_type',type);
+        : await deleteNonLeadRecord(item,type);
       if(result.error){remaining.push(item);console.error('CRM cloud delete/archive:',result.error.message);window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:'Cloud delete/archive failed: '+result.error.message}));continue;}
       if(shouldArchive&&!result.data){
         const [{data:tombstone,error:tombstoneError},{data:archived,error:archiveError}]=await Promise.all([
