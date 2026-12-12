@@ -250,6 +250,9 @@
           if(event?.eventType==='DELETE')return;
           const recordId=event?.new?.record_id||event?.old?.record_id;
           if(!recordId)return;
+          // Keep the in-memory authority in sync with the realtime event too.
+          // Otherwise a later persist/background upload could reintroduce a stale lead.
+          deletedLeadIds.add(recordId);
           db.leads=(db.leads||[]).filter(item=>item.id!==recordId);
           suppressLeadChildren(db,recordId);
           safeCacheSave(db);
