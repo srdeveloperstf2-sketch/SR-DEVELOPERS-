@@ -1,9 +1,14 @@
 (() => {
   const types={leads:'lead',followups:'followup',visits:'visit',bookings:'booking',attendance:'attendance',callLogs:'call_log',inventory:'inventory',payments:'payment',partners:'partner',partnerPayouts:'partner_payout',messages:'message',resources:'resource'};
   const reverse=Object.fromEntries(Object.entries(types).map(([k,v])=>[v,k]));
-  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set(),lastRefreshAt=new Date(Date.now()-60000).toISOString();
+  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set(),lastRefreshAt=null,refreshCheckpointKey=null;
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
+  function suppressLeadChildren(db,leadId){
+    const id=String(leadId||'');if(!id)return;
+    for(const key of ['followups','visits','bookings','callLogs'])db[key]=(db[key]||[]).filter(item=>String(item.lead||item.lead_id||'')!==id);
+    window.dispatchEvent(new CustomEvent('sr-cancel-lead-reminders',{detail:{leadId:id}}));
+  }
   const normalize=(item)=>({...item,id:item.id||uuid()});
   function ownerFor(key,item,db){
     const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
@@ -115,7 +120,8 @@
     return data;
   }
   async function init(supabase,userData,profileData){
-    client=supabase;user=userData;profile=profileData;ready=false;lastRefreshAt=new Date(Date.now()-60000).toISOString();
+    client=supabase;user=userData;profile=profileData;ready=false;refreshCheckpointKey='srcrm_refresh_checkpoint_v1:'+user.id;
+    try{lastRefreshAt=localStorage.getItem(refreshCheckpointKey)||new Date(Date.now()-60000).toISOString();}catch(_){lastRefreshAt=new Date(Date.now()-60000).toISOString();}
     window.srCloudReady=false;
     // Start independent login-critical reads together to avoid serial network round trips.
     // Do not defer the complete tombstone set: it must be authoritative before local sync.
@@ -223,7 +229,7 @@
     }
     db._restrictedCache=[...restored,...nextRestricted];
     // Tombstones remove deleted leads from stale device caches before any background upsert.
-    if(deletedLeadIds.size)db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));
+    if(deletedLeadIds.size){db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));for(const id of deletedLeadIds)suppressLeadChildren(db,id);}
     safeCacheSave(db);
     window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;window.srCloudRestoreArchivedLead=restoreArchivedLead;ready=true;window.srCloudReady=true;
     try{
@@ -234,6 +240,7 @@
           const recordId=event?.new?.record_id||event?.old?.record_id;
           if(!recordId)return;
           db.leads=(db.leads||[]).filter(item=>item.id!==recordId);
+          suppressLeadChildren(db,recordId);
           safeCacheSave(db);
           window.srRender?.();
           window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{recordId}}));
@@ -336,9 +343,10 @@
       const db=window.srDb;
       if(!db)throw new Error('CRM data अभी तैयार नहीं है।');
       const pageSize=100;let from=0,updated=0,removed=0;
-      const since=lastRefreshAt;
+      const since=new Date(new Date(lastRefreshAt||0).getTime()-60000).toISOString();
       const refreshStartedAt=new Date().toISOString();
       const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
+      const indexes=Object.fromEntries(Object.keys(types).map(key=>[key,new Map((db[key]||[]).map((item,index)=>[item.id,index]))]));
       const canSee=(key,item)=>{
         if(isAdmin())return true;
         if(item.created_by===user.id||item.createdById===user.id)return true;
@@ -362,9 +370,12 @@
           const payload={...(row.payload||{}),id:row.id,owner_id:row.owner_id,created_by:row.created_by};
           if(!canSee(key,payload))continue;
           if(key==='leads'&&deletedLeadIds.has(row.id))continue;
-          const idx=(db[key]||[]).findIndex(x=>x.id===row.id);
-          if(idx>=0)db[key][idx]=payload;
-          else{db[key]=db[key]||[];db[key].push(payload);updated++;}
+          const parentLeadId=payload.lead||payload.lead_id;
+          if(['followups','visits','bookings','callLogs'].includes(key)&&parentLeadId&&deletedLeadIds.has(String(parentLeadId)))continue;
+          db[key]=db[key]||[];
+          const idx=indexes[key].get(row.id);
+          if(idx!==undefined){db[key][idx]=payload;updated++;}
+          else{indexes[key].set(row.id,db[key].length);db[key].push(payload);updated++;}
         }
         if((page||[]).length<pageSize)break;
         from+=pageSize;
@@ -380,6 +391,7 @@
             deletedLeadIds.add(item.record_id);
             const before=(db.leads||[]).length;
             db.leads=(db.leads||[]).filter(x=>x.id!==item.record_id);
+            suppressLeadChildren(db,item.record_id);
             if(db.leads.length!==before)removed++;
           }
         }
@@ -388,8 +400,11 @@
       }
       // Advance the watermark only after every page and tombstone query succeeds.
       // Updates arriving after refreshStartedAt remain eligible for the next refresh.
+      if(!safeCacheSave(db))throw new Error('Local CRM cache save नहीं हुआ; refresh checkpoint आगे नहीं बढ़ाया गया।');
+      // Persist the per-user checkpoint only after the updated CRM cache is saved.
+      // The 60-second overlap makes retries idempotent when the checkpoint write fails.
+      try{localStorage.setItem(refreshCheckpointKey,refreshStartedAt);}catch(err){throw new Error('Refresh checkpoint save failed; retry सुरक्षित है: '+(err?.message||String(err)));}
       lastRefreshAt=refreshStartedAt;
-      safeCacheSave(db);
       window.srRender?.();
       window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:{updated,removed}}));
       return {updated,removed};
