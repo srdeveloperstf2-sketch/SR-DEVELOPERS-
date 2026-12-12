@@ -115,12 +115,6 @@
     }
     return all;
   }
-  async function restoreArchivedLead(archiveId){
-    if(!ready||!client||!isAdmin())throw new Error('Admin access required');
-    const {data,error}=await client.rpc('restore_crm_record',{p_archive_id:archiveId});
-    if(error)throw error;
-    return data;
-  }
   async function init(supabase,userData,profileData){
     client=supabase;user=userData;profile=profileData;ready=false;refreshCheckpointKey='srcrm_refresh_checkpoint_v1:'+user.id;tombstoneCheckpointKey='srcrm_tombstone_checkpoint_v1:'+user.id;
     try{lastRefreshAt=localStorage.getItem(refreshCheckpointKey)||new Date(Date.now()-60000).toISOString();}catch(_){lastRefreshAt=new Date(Date.now()-60000).toISOString();}
@@ -240,7 +234,7 @@
     if(deletedLeadIds.size){db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));for(const id of deletedLeadIds)suppressLeadChildren(db,id);}
     const initCacheSaved=safeCacheSave(db);
     if(initCacheSaved){try{localStorage.setItem(tombstoneCheckpointKey,tombstoneScanStartedAt);}catch(err){console.warn('Tombstone checkpoint save failed; next login will repeat the safe overlap:',err)}}
-    window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;window.srCloudRestoreArchivedLead=restoreArchivedLead;ready=true;window.srCloudReady=true;
+    window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;ready=true;window.srCloudReady=true;
     try{
       if(tombstoneChannel)client.removeChannel(tombstoneChannel);
       tombstoneChannel=client.channel('srcrm-lead-tombstones-'+user.id)
