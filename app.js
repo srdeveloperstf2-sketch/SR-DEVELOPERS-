@@ -39,10 +39,19 @@ async function askReminderPermission(){
 }
 function reminderId(type,id){let s=type+':'+id,h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)%2000000000+1}
 function reminderIds(type,id,count=36){return Array.from({length:count},(_,i)=>reminderId(type,id+'-'+i))}
+const browserReminderTimers=new Map();
 async function cancelReminder(type,id){
+ const timerKey=type+':'+id;
+ const timer=browserReminderTimers.get(timerKey);
+ if(timer){clearTimeout(timer);browserReminderTimers.delete(timerKey);}
  const plugin=getLocalNotifications();if(!plugin)return;
  try{await plugin.cancel({notifications:reminderIds(type,id).map(id=>({id}))})}catch(e){console.warn('Reminder cancel:',e)}
 }
+window.addEventListener('sr-cancel-lead-reminders',event=>{
+ const detail=event?.detail||{};
+ for(const id of detail.followupIds||[])void cancelReminder('followup',id);
+ for(const id of detail.visitIds||[])void cancelReminder('visit',id);
+});
 async function scheduleReminder(type,item,mins){
  if(mins===-1||mins===undefined||mins===null)return {ok:true,skipped:true};
  const eventAt=new Date(item.when).getTime();
@@ -66,7 +75,10 @@ async function scheduleReminder(type,item,mins){
  if('Notification'in window&&Notification.permission==='granted'){
   const delay=at-Date.now();
   if(delay>2147480000)return {ok:false,reason:'too_far'};
-  setTimeout(()=>{if(Date.now()>=at)new Notification(title,{body,tag:type+'-'+item.id,silent:false})},delay);
+  const timerKey=type+':'+item.id;
+  const prior=browserReminderTimers.get(timerKey);if(prior)clearTimeout(prior);
+  const timer=setTimeout(()=>{browserReminderTimers.delete(timerKey);if(Date.now()>=at)new Notification(title,{body,tag:type+'-'+item.id,silent:false})},delay);
+  browserReminderTimers.set(timerKey,timer);
   return {ok:true,browser:true};
  }
  return {ok:false,reason:'permission'};
@@ -219,7 +231,28 @@ $('paymentForm').onsubmit=e=>{e.preventDefault();if(!$('pBooking').value){alert(
 $('partnerForm').onsubmit=e=>{e.preventDefault();db.partners.push({id:crypto.randomUUID(),name:$('cpName').value,phone:$('cpPhone').value,firm:$('cpFirm').value,type:$('cpType').value,manager:$('cpManager').value,area:$('cpArea').value,kycRef:$('cpKyc').value,commission:$('cpCommission').value,project:$('cpProject').value,status:$('cpStatus').value});e.target.reset();save();render();alert('Channel partner सेव हो गया।')};$('payoutForm').onsubmit=e=>{e.preventDefault();db.partnerPayouts.push({id:crypto.randomUUID(),partner:$('payPartner').value,booking:$('payBooking').value,amount:$('payAmount').value,status:$('payStatus').value,date:$('payDate').value,ref:$('payRef').value,notes:$('payNotes').value});e.target.reset();save();render();alert('Broker commission entry सेव हो गई।')};
 let leadSearchTimer; $('leadSearch').oninput=()=>{clearTimeout(leadSearchTimer);leadSearchTimer=setTimeout(render,180)};$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='sr-developers-crm-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!x.leads||!x.staff)throw Error();db=x;save();render();alert('Backup restore हो गया।')}catch{alert('यह backup file सही नहीं है।')}};
-window.srDb=db;window.srRender=render;window.addEventListener('sr-cloud-ready',()=>{if(window.srCurrentProfile)scheduleMorningSummary()});window.addEventListener('sr-auth-ready',async()=>{try{const plugin=getLocalNotifications();if(plugin){const permitted=await askReminderPermission();if(permitted)await scheduleMorningSummary();}else await scheduleMorningSummary();}catch(e){console.warn('Notification startup check:',e)}});
+window.srDb=db;window.srRender=render;
+const crmRefreshButton=$('crmRefresh'),crmRefreshStatus=$('crmRefreshStatus');
+if(crmRefreshButton){
+ crmRefreshButton.addEventListener('click',async()=>{
+  if(!window.srCloudRefresh){if(crmRefreshStatus)crmRefreshStatus.textContent='Cloud Sync तैयार नहीं';return;}
+  crmRefreshButton.disabled=true;crmRefreshButton.textContent='↻ Loading…';
+  if(crmRefreshStatus)crmRefreshStatus.textContent='नई Leads जाँची जा रही हैं…';
+  try{
+   const result=await window.srCloudRefresh();
+   if(crmRefreshStatus)crmRefreshStatus.textContent='अपडेट: '+result.updated+' नई · '+result.removed+' हटाई गई';
+  }catch(err){
+   if(crmRefreshStatus)crmRefreshStatus.textContent='Refresh असफल: '+(err?.message||String(err));
+  }finally{
+   crmRefreshButton.disabled=false;crmRefreshButton.textContent='↻ Refresh Leads';
+  }
+ });
+}
+window.addEventListener('sr-cloud-refresh-complete',e=>{
+ const d=e.detail||{};
+ if(crmRefreshStatus)crmRefreshStatus.textContent='अपडेट: '+(d.updated||0)+' नई · '+(d.removed||0)+' हटाई गई';
+});
+window.addEventListener('sr-cloud-ready',()=>{if(window.srCurrentProfile)scheduleMorningSummary()});window.addEventListener('sr-auth-ready',async()=>{try{const plugin=getLocalNotifications();if(plugin){const permitted=await askReminderPermission();if(permitted)await scheduleMorningSummary();}else await scheduleMorningSummary();}catch(e){console.warn('Notification startup check:',e)}});
 window.srSetProfiles=profiles=>{
  const local=String(window.srCurrentProfile?.role||'').trim().toLowerCase()==='admin'?(db.staff||[]).filter(x=>!x.profileId):[];
  const mapped=(profiles||[]).map(p=>({id:p.id,profileId:p.id,name:p.full_name||p.email||'Staff',phone:p.phone||'',role:p.designation||(p.role==='sales_executive'?'Sales Executive':p.role==='team_leader'?'Team Leader':p.role==='manager'?'Manager':'Admin'),employee_code:p.employee_code||'',designation:p.designation||'',target:'',managerId:p.manager_id||'',managerName:(profiles||[]).find(m=>m.id===p.manager_id)?.full_name||'',active:p.is_active!==false}));

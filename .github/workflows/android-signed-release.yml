@@ -132,7 +132,7 @@ jobs:
           GRADLE
           echo "Release signing configured. Keystore is kept in the runner's temporary directory."
 
-      - name: Build signed release APK (retry transient Gradle failures)
+      - name: Build signed release APK and Play Store AAB (retry transient Gradle failures)
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -142,7 +142,7 @@ jobs:
           chmod +x gradlew
           for attempt in 1 2 3; do
             echo "Release Gradle build attempt $attempt/3"
-            if ./gradlew --no-daemon --stacktrace assembleRelease; then
+            if ./gradlew --no-daemon --stacktrace assembleRelease bundleRelease; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then sleep 20; fi
@@ -156,10 +156,19 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose "$APK"
 
-      - name: Upload signed release APK
+      - name: Verify signed Play Store AAB
+        run: |
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$AAB"
+          jarsigner -verify -verbose -certs "$AAB" >/dev/null
+          echo "Signed Play Store AAB verified."
+
+      - name: Upload signed APK and Play Store AAB
         uses: actions/upload-artifact@v4
         with:
           name: SR-Developers-CRM-Android-signed-release
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
