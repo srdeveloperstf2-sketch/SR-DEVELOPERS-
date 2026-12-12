@@ -63,3 +63,13 @@ test('tombstones use one full bootstrap then an indexed incremental checkpoint',
   assert.match(migration, /crm_record_tombstones_type_deleted_record_idx/);
   assert.match(migration, /\(record_type, deleted_at, record_id\)/);
 });
+
+
+test('signed Android release workflow produces and verifies APK plus Play Store AAB', () => {
+  const release = fs.readFileSync('.github/workflows/android-signed-release.yml', 'utf8');
+  assert.match(release, /assembleRelease bundleRelease/);
+  assert.match(release, /app-release\.aab/);
+  assert.match(release, /jarsigner -verify/);
+  assert.match(release, /app-release\.apk/);
+  assert.match(release, /actions\/upload-artifact@v4/);
+});
