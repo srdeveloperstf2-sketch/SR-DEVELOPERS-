@@ -97,3 +97,11 @@ test('incremental refresh applies new rows, suppresses archived lead children, a
   assert.ok(h.localStorage.getItem(tombstoneKey), 'successful retry should advance tombstone watermark');
   assert.ok(h.events.some(event => event.type === 'sr-cancel-lead-reminders'), 'archiving should dispatch reminder cancellation');
 });
+
+test('incremental refresh removes cached rows when reporting access is revoked', () => {
+  const visibilityBlock = source.indexOf('if(!canSee(key,payload)){');
+  const quarantineBlock = source.indexOf('newlyRestricted.push({key,item:db[key][existingIndex]});');
+  const removalBlock = source.indexOf("db[key]=(db[key]||[]).filter(item=>!restrictedIds.has(key+'|'+item.id));");
+  assert.ok(visibilityBlock >= 0 && quarantineBlock > visibilityBlock && removalBlock > quarantineBlock,
+    'rows that become inaccessible must be quarantined and removed from active staff cache');
+});
