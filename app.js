@@ -174,9 +174,12 @@ window.del=async(k,id)=>{
  const related=[];
  if(k==='leads'){
   for(const type of ['followups','visits','bookings','callLogs']){
-   const matches=(db[type]||[]).filter(x=>x.lead===id);
+   // Support both current `lead` and legacy `lead_id` links so old child
+   // activity cannot remain visible after its parent lead is archived.
+   const belongsToLead=item=>String(item?.lead||item?.lead_id||'')===String(id);
+   const matches=(db[type]||[]).filter(belongsToLead);
    for(const item of matches){if(type==='followups')cancelReminder('followup',item.id);if(type==='visits')cancelReminder('visit',item.id);related.push({key:type,id:item.id});}
-   db[type]=(db[type]||[]).filter(x=>x.lead!==id);
+   db[type]=(db[type]||[]).filter(item=>!belongsToLead(item));
   }
  }else if(k==='followups')cancelReminder('followup',id);
  else if(k==='visits')cancelReminder('visit',id);
