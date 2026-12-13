@@ -6,21 +6,20 @@ Production Supabase project: `amzqgvyslzvhcilawunc`
 
 ## Release decision
 
-**Not certified for production release.** The six CRM refresh/session regressions are fixed in this working branch and pass the local regression suite. Production release remains blocked by a live API-role `TRUNCATE` privilege finding, incomplete backup/restore evidence, missing or unverified release credentials, and untested real-user/device integrations.
+**Not certified for production release.** The six CRM refresh/session regressions and the non-reloading cloud refresh control are fixed in this working branch and pass local tests. Production remains blocked by unsafe live database grants, missing backup/restore evidence, unverified credentials, untested roles/integrations, and unmeasured scale.
 
 This audit made no production database changes, deployments, account changes, or customer-data changes. The synced project `sources/` directory was treated as read-only.
 
 ## Code and CI findings
 
-- PR #51 is open at `feature/official-company-project-directory`. Its latest validation run (#80) passed JavaScript syntax checks and failed only at “Run CRM regression tests.” The run is [49079005286](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49079005286).
-- The affected CRM code paths are in `app.js`, `auth.js`, `cloud-sync.js`, and `index.html`. Changes in this branch address the six reported cases: staff refresh, visibility/tombstones, in-flight local edits, refresh status/retry, transient cloud failure, and identifier-only remembered login.
-- The existing open PR #47 already covers overlapping session and refresh work. Coordinate its review with the fix PR so the same behavior is not merged twice.
+- PR #54 remains open and mergeable at its old head `a25565461fe0c1ab51dc806635382555beef0c88`; its last run (#49101552859) failed six regression cases because it was based on old `main`. This branch fixes those cases in source; remote CI has not yet run against these local commits.
+- PR #51 remains open and mergeable. PR #47 overlaps session/refresh work. PR #2 is open but currently reports merge conflicts. PR #52 is a narrower draft hardening proposal and is currently mergeable. PR #9 removes outbound email reports, while PRs #48 and #50 propose permanently disabling Admin archive restore; #50 also includes destructive child cleanup. Those PRs conflict with required email-report functionality, Admin recovery, or the no-data-deletion constraint and must not be merged under the current requirements.
 - PR #2, [Security: revoke RLS-bypassing table privileges](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/pull/2), has a proposed source migration but is unmerged. Review its grants against the current live catalog and apply only after an encrypted backup and rollback plan are verified.
 
 ## Local verification
 
-- `node --check app.js`, `node --check cloud-sync.js`, and `node --check auth.js`: pass.
-- `node --test`: 31 passed, 0 failed, including runtime checks for staff visibility, archived-lead suppression, preservation of a local edit during refresh, and a server update arriving during refresh.
+- `node --check app.js`, `node --check cloud-sync.js`, `node --check auth.js`, `node --check crm-refresh.js`, and `node --check fcm-config-status.js`: pass.
+- `node --test tests/*.test.js`: 34 passed, 0 failed, including runtime checks for role visibility, archived-lead suppression, preservation of a local edit during refresh, server updates during refresh, status UI, and Android asset packaging.
 - `git diff --check`: pass.
 - Local signed Android build, installation, and live Supabase integration tests were not run; production signing credentials and a real test device are not available in this workspace.
 
@@ -30,7 +29,7 @@ This audit made no production database changes, deployments, account changes, or
 - A catalog permission check returned `TRUNCATE=true` for both `anon` and `authenticated` on 17 public tables and the `employee_activity_summary` view. Tables include CRM records, leads, profiles, bookings, follow-ups, attendance, partners, and staff signup requests. `TRUNCATE` is not constrained by row-level policies. Do not run a destructive proof; remove only confirmed excess grants through a reviewed migration.
 - The same query returned `TRUNCATE=false` for `crm_deleted_records`, `crm_record_tombstones`, and `employee_login_rate_limits`.
 - The live migration ledger has five entries, while the repository contains more SQL scripts. Reconcile the schema and migration ledger before applying any SQL; do not rerun one-time setup scripts.
-- Supabase checks also report disabled leaked-password protection, RLS policy performance warnings, callable `SECURITY DEFINER` functions, multiple permissive policies, unindexed foreign keys, and unused indexes. `employee_login_rate_limits` has RLS enabled with no API policy, which is fail-closed and should remain so unless a reviewed need is established.
+- Supabase checks also report disabled leaked-password protection, RLS policy performance warnings, callable `SECURITY DEFINER` functions, multiple permissive policies, unindexed foreign keys, and unused indexes. `employee_login_rate_limits` has RLS enabled with no API policy and no anon/authenticated SELECT grant; it is fail-closed and should remain so unless a reviewed need is established.
 - The encrypted-backup workflow is configured to run daily and requires `SUPABASE_DB_URL` and `BACKUP_ENCRYPTION_PASSPHRASE`. A recent successful backup artifact and a restore drill were not verified in this audit.
 
 ## Feature and integration status
@@ -71,3 +70,52 @@ This audit made no production database changes, deployments, account changes, or
 ## Evidence limits
 
 “Working” in this report means covered by local source/runtime tests or an observed workflow result. It does not mean production acceptance. The six regression cases are verified locally; the broader CRM feature set still needs authorized test accounts, current credentials, backups, device access, inbox access, and Google Play account-owner participation.
+
+## Phase 2 live audit — 13 December 2026
+
+All database checks below were read-only catalog/aggregate queries against the active Supabase project. No production SQL, grants, policies, records, Edge Functions, or Storage settings were changed.
+
+### Database security inventory
+
+- Current catalog: PostgreSQL 17.11, 20/20 public tables with RLS enabled, 40 public RLS policies, one `employee_activity_summary` view, 21 public functions, and seven public triggers. Ten Storage tables have RLS enabled; there are **zero Storage buckets and zero Storage RLS policies**. The existing `project_media_storage_migration.sql` is not in the five-entry live migration ledger. The file-upload UI therefore has no live bucket to use. Its proposed bucket is public-read and lets any active staff role update/delete project media, so its policy scope needs review before use.
+- The `employee_activity_summary` view has `security_invoker=true`; authenticated can SELECT and anon cannot. Its direct `TRUNCATE` grant is ineffective on a view, but remains an unwanted catalog grant that should be revoked.
+- Direct ACL audit: anon and authenticated each have `TRUNCATE`, `MAINTAIN`, `TRIGGER`, and `REFERENCES` on 17 public tables plus the view: **144 grants total**. `pg_default_acl` also contains **40 future table privilege entries** and **8 future function EXECUTE entries** for anon/authenticated across public, storage, graphql, and graphql_public owner/schema scopes.
+- PR #52’s narrower, reversible source migration was compared against the live snapshot: the exact 18 relation names, 144 direct ACL entries, owner `postgres`, zero grantor/grant-option drift, and 16 public-schema default entries under `postgres`/`supabase_admin` match its guards. Its rollback intentionally restores the unsafe grants. PR #52 is still draft/source-only; the migration was not run. Prefer its narrow public-schema scope over combining it with PR #2’s broader changes, and apply neither without the verified backup and explicit approval.
+- All 21 public functions are `SECURITY DEFINER`; none is executable by anon, while ten remain callable by authenticated. Those ten are eight active-profile/RLS helpers plus `archive_crm_record` and `restore_crm_record`. Archive stores payload in the Admin-only `crm_deleted_records` table, and the restore function checks `is_admin()`. Tombstone IDs are readable by authenticated staff to suppress stale local leads; the archived payload remains Admin-only. The active `employee_login_rate_limits` table is not readable through anon/authenticated APIs.
+- Current roles are only `admin`, `manager`, `team_leader`, and `sales_executive`. Branch Head and Super Admin are not present in the live profile role constraint. No isolated role test accounts were available, so role isolation has not been acceptance-tested against live RLS.
+- The live Security Advisor reports: leaked-password protection disabled (1); auth-function RLS init-plan warnings (23); authenticated-callable SECURITY DEFINER functions (10); multiple permissive policy groups (4); unindexed foreign keys (24); unused indexes (12); and one RLS-enabled table with no policy (`employee_login_rate_limits`, intentionally fail-closed).
+- The deployed Edge inventory has 11 active functions. `admin-reset-all-staff-logins` is still live at version 6 and its deployed source resets passwords and renumbers employee IDs for all non-admin staff. Open PR #2 proposes an inert 410 handler and security hardening, but PR #2 is conflicted, unmerged, and not deployed. Do not invoke the live bulk reset function. Five active deployed functions (`smooth-handler`/“S.R. DEVELOPERS”, `srd-openai-assistant`, `admin-huda-bulk-import`, `swift-processor`, `crm-daily-reports`) have no source directory in this repository; four repository functions are not in the live function inventory. Source/deployment parity must be restored before certification.
+- A tracked-source scan found no service-role credential reference in frontend JavaScript/HTML/CSS (only a warning comment and test assertion), no hardcoded key pattern, and no dynamic SQL/eval pattern in the reviewed Edge handlers. This is static inspection, not a penetration test. Some deployed functions are not tracked, so their complete change history and review cannot be verified here.
+
+### Deleted-lead policy and conflicting changes
+
+- Live archive and restore functions are protected by role checks. Only active Admin can read archived payloads or restore a lead; normal reads use active `crm_records` rows and tombstones. The tombstone table is in the Realtime publication and has authenticated access to record IDs only.
+- PR #48 and PR #50 remove the restore RPC/grants; PR #50 also drops the function and adds a one-time `DELETE` of child CRM rows. These changes violate the required Admin recovery and no-data-deletion constraints. Keep Admin recovery intact and do not merge these PRs without a revised, explicitly approved design.
+
+### Cloud sync and Realtime
+
+- The local changes now connect the CRM Refresh button to the incremental `srCloudRefresh()` path, preserve local edits changed during a refresh, expose network Online/Offline and per-user last-successful-sync time, and keep the Firebase status asset disabled by default. The Android release workflow turns FCM on only after validating the company Firebase JSON for the app package. The refresh does not reload the page.
+- The live Realtime publication contains `admin_notifications` and `crm_record_tombstones`, but not `crm_records`; normal lead edits are not pushed to other clients in realtime. The manual incremental refresh is code-tested locally, not against signed-in live users.
+- Login loads the first 250 cloud records and then continues paging all accessible `crm_records` in the background. The lead search is debounced 180 ms but filters the client cache; it is not a server-side paginated search. This does not meet the goal of avoiding a full history download on every new login.
+
+### Performance measurements and scale limit
+
+- Live aggregate at audit time: 16,601 `crm_records`, 18 active profiles, 10 legacy `leads`, and 0 `followups` rows. This is a small current user population, not a 300-employee load test.
+- `pg_stat_statements` statistics since reset on 14 November 2026 show the PostgREST `crm_records` page query at 6,177 calls, **1,428 ms mean / 7,987 ms max**; the related count wrapper at 6,140 calls, **1,619 ms mean / 7,994 ms max**. These are cumulative observed database execution times, not a controlled 300-user test or client end-to-end latency; p95 was unavailable. They identify paging/count work as a bottleneck to optimize.
+- No concurrent-user test, login latency test with role accounts, server-side search benchmark, or controlled load test was run. Do not claim 300-user capacity. The next performance work needs scoped server pagination/search and measured RLS/index plans in an isolated environment before changing live indexes or queries.
+
+### Notifications and webhook
+
+- The live Edge inventory does not contain `register-push-device` or `deliver-crm-push`; the public schema has no push-token or push-job tables. Repository code and tests exist, but production FCM token registration, delivery, retry, and device behavior are not deployed or tested. Firebase secrets/configuration were not inspected or changed.
+- `timelinesai-webhook` is active at version 9 with platform JWT verification disabled and shared-secret handling in function code. Its tracked source still accepts a legacy query-string secret as well as the header; query secrets can enter URL logs. Deduplication is stored in a lead JSON history and is not atomic across concurrent retries. No authorized provider test event, retry, or duplicate-delivery round trip was run.
+
+### Current blockers and next actions
+
+1. Company owner configures `SUPABASE_DB_URL` and backup encryption passphrase through the repository’s protected Actions secret settings; run the encrypted backup, verify its checksum/decryption, and complete a restore drill in a non-production project.
+2. After the restore drill, complete independent review of PR #52, preserve DML/RLS and the Admin restore function, then obtain explicit owner approval before applying its narrow ACL migration. Enable leaked-password protection in Supabase Auth. Do not combine it with PR #2’s broader grant/function/default changes.
+3. Owner provisions isolated Admin/Manager/Team Leader/Sales Executive test accounts and an isolated load-test project; define Branch Head/Super Admin semantics before adding those roles.
+4. Owner aligns deployed Edge Functions with tracked source, disables the live bulk-reset endpoint through the reviewed manual deployment, migrates TimelinesAI to header-only authentication, and supplies an authorized test event.
+5. Owner supplies company Firebase configuration through protected secrets, deploys the reviewed FCM schema/functions only after backup approval, and provides an Android device for push acceptance tests.
+6. Replace full-history startup hydration with server-side scoped pagination/search; then measure login, dashboard, assignment, search, follow-up latency and concurrent load before claiming a 300-employee target.
+
+No production deployment, migration, permission change, data deletion, device test, or Google Play submission was performed.
