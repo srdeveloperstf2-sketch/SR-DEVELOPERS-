@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 
 const read = path => fs.readFileSync(path, 'utf8');
@@ -11,6 +14,7 @@ const delivery = read('supabase/functions/deliver-crm-push/index.ts');
 const roles = read('supabase/role_access_migration.sql');
 const hardening = read('supabase/final_hardening_migration.sql');
 const workflow = read('.github/workflows/android-apk.yml');
+const signedWorkflow = read('.github/workflows/android-signed-release.yml');
 
 test('Indian mobile normalization accepts supported formats and rejects malformed numbers', () => {
   const app = read('app.js');
@@ -181,6 +185,49 @@ test('Android workflow validates code, Firebase config and artifact', () => {
   assert.match(workflow, /actions\/upload-artifact@v5/);
 });
 
+test('signed Android release is manual, versioned, signed and uploads APK plus AAB', () => {
+  assert.match(signedWorkflow, /workflow_dispatch:/);
+  assert.doesNotMatch(signedWorkflow, /push:\s*\n\s*branches:\s*\[main\]/);
+  assert.match(signedWorkflow, /android_version_code:/);
+  assert.match(signedWorkflow, /configure-android-release\.mjs/);
+  assert.match(signedWorkflow, /assembleRelease bundleRelease/);
+  assert.match(signedWorkflow, /\/apksigner" verify/);
+  assert.match(signedWorkflow, /jarsigner -verify -verbose -certs/);
+  assert.match(signedWorkflow, /manifest application-id/);
+  assert.match(signedWorkflow, /manifest version-code/);
+  assert.match(signedWorkflow, /manifest version-name/);
+  assert.match(signedWorkflow, /actions\/upload-artifact@v4/);
+  assert.match(signedWorkflow, /app-release\.apk/);
+  assert.match(signedWorkflow, /app-release\.aab/);
+});
+
+test('Android release configuration rejects unsafe version codes and pins reviewed identity', () => {
+  const script = path.resolve('scripts/configure-android-release.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-crm-android-release-'));
+  try {
+    fs.mkdirSync(path.join(root, 'android', 'app'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'capacitor.config.json'), JSON.stringify({ appId: 'in.srdevelopers.crm' }));
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version: '1.0.0' }));
+    const gradlePath = path.join(root, 'android', 'app', 'build.gradle');
+    fs.writeFileSync(gradlePath, 'android {\n defaultConfig {\n  applicationId "in.srdevelopers.crm"\n  versionCode 1\n  versionName "1.0"\n }\n}\n');
+
+    const invalid = spawnSync(process.execPath, [script], { cwd: root, env: { ...process.env, ANDROID_VERSION_CODE: '0; echo unsafe' }, encoding: 'utf8' });
+    assert.notEqual(invalid.status, 0);
+    assert.match(fs.readFileSync(gradlePath, 'utf8'), /versionCode 1/);
+    const tooLarge = spawnSync(process.execPath, [script], { cwd: root, env: { ...process.env, ANDROID_VERSION_CODE: '2100000001' }, encoding: 'utf8' });
+    assert.notEqual(tooLarge.status, 0);
+
+    const valid = spawnSync(process.execPath, [script], { cwd: root, env: { ...process.env, ANDROID_VERSION_CODE: '12' }, encoding: 'utf8' });
+    assert.equal(valid.status, 0, valid.stderr);
+    const configured = fs.readFileSync(gradlePath, 'utf8');
+    assert.match(configured, /applicationId "in\.srdevelopers\.crm"/);
+    assert.match(configured, /versionCode 12/);
+    assert.match(configured, /versionName "1\.0\.0"/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('Supabase live preflight report is read-only and checks critical backend gates', () => {
   const preflight = read('supabase/live_preflight_readonly.sql');
   assert.match(preflight, /READ-ONLY/);
@@ -281,9 +328,45 @@ test('deleted leads are archived for admin and never hard-deleted by normal lead
   assert.match(cloud, /client\.rpc\('archive_crm_record'/);
   assert.match(cloud, /window\.srCloudListArchivedLeads=listArchivedLeads/);
   assert.match(cloud, /window\.srCloudRestoreArchivedLead=restoreArchivedLead/);
+  assert.match(cloud, /async function restoreArchivedLead\(archiveId\)[\s\S]*?if\(!ready\|\|!client\|\|!isAdmin\(\)\)throw new Error\('Admin access required'\)/);
   assert.match(app, /window\.srRefreshArchivedLeads=async/);
-  assert.doesNotMatch(app, /window\.srRestoreArchivedLead=async/);
+  assert.match(app, /window\.srRestoreArchivedLead=async/);
+  assert.match(app, /data-archive-id=/);
   assert.match(app, /archivedLeadsPanel/);
+});
+
+test('Admin archived-lead recovery calls the guarded cloud RPC and refreshes CRM state', async () => {
+  const app = read('app.js');
+  const start = app.indexOf('window.srRestoreArchivedLead=async archiveId=>{');
+  const end = app.indexOf('\n};', start);
+  assert.ok(start >= 0 && end > start, 'Admin recovery handler is present');
+  const declaration = app.slice(start, end + 3);
+  const calls = { restore: [], refresh: 0, archiveRefresh: 0, render: 0, alerts: [], confirms: 0 };
+  const context = {
+    window: {
+      srCurrentProfile: { role: 'admin' },
+      srArchivedLeadCache: [{ archive_id: 'archive-1', record_id: 'lead-1', payload: { name: 'Test Lead' } }],
+      srCloudRestoreArchivedLead: async id => { calls.restore.push(id); return 'lead-1'; },
+      srCloudRefresh: async () => { calls.refresh++; },
+      srRefreshArchivedLeads: async () => { calls.archiveRefresh++; },
+      srRender: () => { calls.render++; }
+    },
+    alert: message => calls.alerts.push(message),
+    confirm: () => { calls.confirms++; return true; }
+  };
+  vm.runInNewContext(declaration, context);
+  assert.equal(await context.window.srRestoreArchivedLead('archive-1'), 'lead-1');
+  assert.deepEqual(calls.restore, ['archive-1']);
+  assert.equal(calls.refresh, 1);
+  assert.equal(calls.archiveRefresh, 1);
+  assert.equal(calls.render, 1);
+  assert.equal(calls.confirms, 1);
+
+  const denied = { ...context, window: { ...context.window, srCurrentProfile: { role: 'sales_executive' } } };
+  vm.runInNewContext(declaration, denied);
+  assert.equal(await denied.window.srRestoreArchivedLead('archive-1'), false);
+  assert.equal(calls.restore.length, 1, 'non-Admin role never reaches the restore RPC');
+  assert.equal(calls.confirms, 1, 'non-Admin role is rejected before any confirmation prompt');
 });
 
 test('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {

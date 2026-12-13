@@ -136,9 +136,28 @@ window.srRefreshArchivedLeads=async()=>{
   box.innerHTML=rows.map(row=>{
    const lead=row.payload||{};
    const deletedBy=row.deleted_by_name||row.deleted_by||'—';
-   return '<div class="item"><b>'+esc(lead.name||'Unnamed Lead')+'</b><small>मोबाइल: '+esc(lead.phone||lead.mobile_number||'नहीं है')+' · Project: '+esc(lead.project||'—')+'</small><small>Deleted: '+esc(row.deleted_at?new Date(row.deleted_at).toLocaleString('en-IN'):'—')+' · Deleted by: '+esc(deletedBy)+'</small></div>';
+   return '<div class="item"><b>'+esc(lead.name||'Unnamed Lead')+'</b><small>मोबाइल: '+esc(lead.phone||lead.mobile_number||'नहीं है')+' · Project: '+esc(lead.project||'—')+'</small><small>Deleted: '+esc(row.deleted_at?new Date(row.deleted_at).toLocaleString('en-IN'):'—')+' · Deleted by: '+esc(deletedBy)+'</small><button type="button" class="tiny secondary" data-archive-id="'+esc(row.archive_id||'')+'" onclick="window.srRestoreArchivedLead(this.dataset.archiveId)">Restore Lead</button></div>';
   }).join('')||'<p class="muted">Archive में कोई Deleted Lead नहीं है।</p>';
  }catch(err){box.innerHTML='<p class="muted">Archive load नहीं हुआ: '+esc(err.message||err)+'</p>';}
+};
+window.srRestoreArchivedLead=async archiveId=>{
+ const isAdmin=String(window.srCurrentProfile?.role||'').trim().toLowerCase()==='admin';
+ if(!isAdmin){alert('केवल Admin Archived Lead को वापस ला सकता है।');return false;}
+ const id=String(archiveId||'');
+ const row=(window.srArchivedLeadCache||[]).find(item=>item.archive_id===id);
+ if(!row){alert('Archive रिकॉर्ड नहीं मिला। सूची Refresh करके फिर कोशिश करें।');return false;}
+ if(!window.srCloudRestoreArchivedLead){alert('Cloud Restore अभी उपलब्ध नहीं है।');return false;}
+ const leadName=row.payload?.name||'Unnamed Lead';
+ if(!confirm('क्या “'+leadName+'” Lead को CRM में वापस लाना है?'))return false;
+ try{
+  const restoredId=await window.srCloudRestoreArchivedLead(id);
+  let refreshError=null;
+  try{await window.srCloudRefresh?.();}catch(err){refreshError=err;}
+  await window.srRefreshArchivedLeads();
+  window.srRender?.();
+  alert(refreshError?'Lead Restore हो गया। सूची Refresh नहीं हुई; कृपया CRM Refresh करें।':'Lead Restore हो गया।');
+  return restoredId||row.record_id||true;
+ }catch(err){alert('Lead Restore नहीं हुआ: '+(err.message||err));return false;}
 };
 window.srExportArchivedLeadsCsv=()=>{
  const rows=window.srArchivedLeadCache||[];

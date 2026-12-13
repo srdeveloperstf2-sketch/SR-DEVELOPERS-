@@ -1,21 +1,12 @@
-name: Build signed S.R. Developers Android APK
+name: Build signed S.R. Developers Android APK and AAB
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '*.js'
-      - 'index.html'
-      - 'partner.html'
-      - 'styles.css'
-      - 'staff-control.css'
-      - 'supabase/config.js'
-      - 'assets/**'
-      - 'capacitor.config.json'
-      - 'capacitor.config.ts'
-      - '.github/workflows/android-signed-release.yml'
-      - 'tests/**'
+    inputs:
+      android_version_code:
+        description: 'Next positive Android versionCode; confirm it exceeds the latest Play Console release.'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -84,6 +75,11 @@ jobs:
       - name: Sync Android project
         run: npx cap sync android
 
+      - name: Set and verify Android package and version
+        env:
+          ANDROID_VERSION_CODE: ${{ inputs.android_version_code }}
+        run: node scripts/configure-android-release.mjs
+
       - name: Configure private release signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -99,7 +95,7 @@ jobs:
             fi
           done
           # Normalize whitespace/newlines in the secret, then validate strict Base64.
-          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\\r\\n\\t ' | python3 -c 'import base64,sys; data=sys.stdin.buffer.read(); decoded=base64.b64decode(data, validate=True); sys.stdout.buffer.write(decoded)' > "$RUNNER_TEMP/sr-developers-release.jks"; then
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | python3 -c 'import base64,sys; data=sys.stdin.buffer.read(); decoded=base64.b64decode(data, validate=True); sys.stdout.buffer.write(decoded)' > "$RUNNER_TEMP/sr-developers-release.jks"; then
             echo "::error::ANDROID_KEYSTORE_BASE64 is not valid Base64. Recreate the secret from the .jks/.keystore file using Base64 encoding; do not paste raw keystore text."
             exit 1
           fi
@@ -132,7 +128,7 @@ jobs:
           GRADLE
           echo "Release signing configured. Keystore is kept in the runner's temporary directory."
 
-      - name: Build signed release APK (retry transient Gradle failures)
+      - name: Build signed release APK and AAB (retry transient Gradle failures)
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -142,7 +138,7 @@ jobs:
           chmod +x gradlew
           for attempt in 1 2 3; do
             echo "Release Gradle build attempt $attempt/3"
-            if ./gradlew --no-daemon --stacktrace assembleRelease; then
+            if ./gradlew --no-daemon --stacktrace assembleRelease bundleRelease; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then sleep 20; fi
@@ -151,15 +147,53 @@ jobs:
           exit 1
 
       - name: Verify APK signature
+        env:
+          ANDROID_VERSION_CODE: ${{ inputs.android_version_code }}
         run: |
+          set -euo pipefail
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
+          APK_ANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer -print -quit)"
+          if [ -z "$APK_ANALYZER" ]; then
+            echo "::error::Android SDK apkanalyzer is unavailable; APK identity could not be verified."
+            exit 1
+          fi
+          ACTUAL_APP_ID=$("$APK_ANALYZER" manifest application-id "$APK")
+          ACTUAL_VERSION_CODE=$("$APK_ANALYZER" manifest version-code "$APK")
+          ACTUAL_VERSION_NAME=$("$APK_ANALYZER" manifest version-name "$APK")
+          EXPECTED_APP_ID=$(node -p "require('./capacitor.config.json').appId")
+          EXPECTED_VERSION_NAME=$(node -p "require('./package.json').version")
+          if [ "$ACTUAL_APP_ID" != "$EXPECTED_APP_ID" ] || \
+             [ "$ACTUAL_VERSION_CODE" != "$ANDROID_VERSION_CODE" ] || \
+             [ "$ACTUAL_VERSION_NAME" != "$EXPECTED_VERSION_NAME" ]; then
+            echo "::error::Built APK identity/version does not match the reviewed release inputs."
+            exit 1
+          fi
+          echo "Verified Android identity: $ACTUAL_APP_ID $ACTUAL_VERSION_NAME ($ACTUAL_VERSION_CODE)."
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose "$APK"
 
-      - name: Upload signed release APK
+      - name: Verify signed AAB
+        run: |
+          set -euo pipefail
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$AAB"
+          VERIFY_OUTPUT=$(jarsigner -verify -verbose -certs "$AAB" 2>&1) || { printf '%s\n' "$VERIFY_OUTPUT"; exit 1; }
+          printf '%s\n' "$VERIFY_OUTPUT"
+          if ! printf '%s\n' "$VERIFY_OUTPUT" | grep -qi 'jar verified'; then
+            echo "::error::jarsigner did not report a verified signed AAB."
+            exit 1
+          fi
+          if printf '%s\n' "$VERIFY_OUTPUT" | grep -qi 'jar is unsigned'; then
+            echo "::error::The generated AAB is unsigned."
+            exit 1
+          fi
+
+      - name: Upload signed release APK and AAB
         uses: actions/upload-artifact@v4
         with:
           name: SR-Developers-CRM-Android-signed-release
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
