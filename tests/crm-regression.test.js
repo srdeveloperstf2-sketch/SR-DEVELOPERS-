@@ -12,6 +12,98 @@ const roles = read('supabase/role_access_migration.sql');
 const hardening = read('supabase/final_hardening_migration.sql');
 const workflow = read('.github/workflows/android-apk.yml');
 
+test('Indian mobile normalization accepts supported formats and rejects malformed numbers', () => {
+  const app = read('app.js');
+  const helperStart=app.indexOf('function normalizeIndianMobile(value){');
+  const helperEnd=app.indexOf('\nfunction leadOptions',helperStart);
+  const declaration=helperStart>=0&&helperEnd>helperStart?app.slice(helperStart,helperEnd):'';
+  assert.ok(declaration, 'lead form uses the shared Indian mobile normalizer');
+  const normalize = vm.runInNewContext(`${declaration}; normalizeIndianMobile`);
+  assert.equal(normalize('9876543210'), '9876543210');
+  assert.equal(normalize('09876543210'), '9876543210');
+  assert.equal(normalize('+91 98765-43210'), '9876543210');
+  assert.equal(normalize('12345'), '');
+  assert.equal(normalize('0091 9876543210'), '');
+});
+
+test('lead creation blocks cached duplicates without saving and permits a new normalized mobile', () => {
+  const app = read('app.js');
+  const helperStart=app.indexOf('function normalizeIndianMobile(value){');
+  const helperEnd=app.indexOf('\nfunction leadOptions',helperStart);
+  const declaration=app.slice(helperStart,helperEnd);
+  const start = app.indexOf("$('leadForm').onsubmit=e=>{");
+  const end = app.indexOf('\n};', start);
+  assert.ok(start >= 0 && end > start, 'lead submit handler is present');
+  const handler = app.slice(start, end + 3);
+  const run = ({phone, leads=[], actor={id:'admin-1',role:'admin',full_name:'Test Admin'}, directory=[], assigned=''}) => {
+    const alerts=[];
+    const fields={lName:{value:'Test Lead'},lPhone:{value:phone,focusCount:0,focus(){this.focusCount++}},lAssigned:{value:assigned,trim(){return this.value.trim()}}};
+    const form={resetCount:0,reset(){this.resetCount++}};
+    const db={leads};
+    let saves=0;
+    const context={
+      window:{srCurrentProfile:actor,srEmployeeDirectory:directory},
+      db,crypto:{randomUUID:()=>`new-${db.leads.length}`},today:()=> '2026-12-13',
+      normalizeIndianMobile:vm.runInNewContext(`${declaration}; normalizeIndianMobile`),
+      $:id=>id==='leadForm'?form:(fields[id]||(fields[id]={value:''})),
+      alert:message=>alerts.push(message),setDefaultPlannerTimes(){},save(){saves++},render(){},
+    };
+    vm.runInNewContext(handler,context);
+    context.$('leadForm').onsubmit({preventDefault(){},target:form});
+    return {alerts,db,fields,form,saves};
+  };
+
+  const duplicate=run({phone:'09876543210',leads:[{id:'existing',phone:'+91 9876543210'}]});
+  assert.equal(duplicate.db.leads.length,1);
+  assert.equal(duplicate.saves,0);
+  assert.equal(duplicate.form.resetCount,0);
+  assert.equal(duplicate.fields.lPhone.focusCount,1);
+  assert.match(duplicate.alerts[0],/पहले से मौजूद/);
+
+  const malformed=run({phone:'12345'});
+  assert.equal(malformed.db.leads.length,0);
+  assert.equal(malformed.saves,0);
+
+  const fresh=run({phone:'+91 98765-43210'});
+  assert.equal(fresh.db.leads.length,1);
+  assert.equal(fresh.db.leads[0].phone,'+91 98765-43210');
+  assert.equal(fresh.saves,1);
+});
+
+test('lead assignment stays within Admin, Manager, Team Leader and Executive authority', () => {
+  const directory=[
+    {id:'admin-1',full_name:'Admin',role:'admin',is_active:true},
+    {id:'manager-1',full_name:'Manager',role:'manager',is_active:true},
+    {id:'leader-1',full_name:'Leader',role:'team_leader',is_active:true},
+    {id:'sales-1',full_name:'Executive',role:'sales_executive',is_active:true},
+    {id:'manager-report',full_name:'Manager Report',manager_id:'manager-1',team_leader_id:'leader-1',is_active:true},
+    {id:'other-report',full_name:'Other Report',manager_id:'other-manager',team_leader_id:'other-leader',is_active:true},
+  ];
+  const run=(actor,name)=>{
+    const result=(()=>{
+      const app=read('app.js');
+      const helperStart=app.indexOf('function normalizeIndianMobile(value){');
+      const helperEnd=app.indexOf('\nfunction leadOptions',helperStart);
+      const declaration=app.slice(helperStart,helperEnd);
+      const start=app.indexOf("$('leadForm').onsubmit=e=>{");
+      const end=app.indexOf('\n};',start);
+      const handler=app.slice(start,end+3), alerts=[], form={}, fields={lName:{value:'Test Lead'},lPhone:{value:'9876543201',focus(){}},lAssigned:{value:name,trim(){return this.value.trim()}}};
+      const db={leads:[]};
+      const context={window:{srCurrentProfile:actor,srEmployeeDirectory:directory},db,crypto:{randomUUID:()=> 'lead-id'},today:()=> '2026-12-13',normalizeIndianMobile:vm.runInNewContext(`${declaration}; normalizeIndianMobile`),$:(id)=>id==='leadForm'?form:(fields[id]||(fields[id]={value:''})),alert:m=>alerts.push(m),setDefaultPlannerTimes(){},save(){},render(){}};
+      vm.runInNewContext(handler,context);
+      form.onsubmit({preventDefault(){},target:{reset(){}}});
+      return {record:db.leads[0],alerts};
+    })();
+    return result.record;
+  };
+  assert.equal(run(directory[0],'Other Report').owner_id,'other-report','Admin may choose an active profile');
+  assert.equal(run(directory[1],'Manager Report').owner_id,'manager-report','Manager may assign within direct reports');
+  assert.equal(run(directory[1],'Other Report').owner_id,'manager-1','Manager cannot assign outside their scope');
+  assert.equal(run(directory[2],'Manager Report').owner_id,'manager-report','Team Leader may assign within their team');
+  assert.equal(run(directory[2],'Other Report').owner_id,'leader-1','Team Leader cannot assign outside their team');
+  assert.equal(run(directory[3],'Other Report').owner_id,'sales-1','Sales Executive can only assign to self');
+});
+
 test('auth session verifies active staff profile', () => {
   assert.match(auth, /from\('profiles'\)\.select\('full_name,role,designation,is_active,employee_code'\)/);
   assert.match(auth, /sr-auth-ready/);
