@@ -13,7 +13,7 @@
     {value:'Team Leader', role:'team_leader', level:6},
     {value:'Executive / Sales Executive', role:'sales_executive', level:7}
   ];
-  const designationOf = p => p?.designation || DESIGNATIONS.find(d=>d.role===p?.role)?.value || 'Executive / Sales Executive';
+  const designationOf = p => p?.designation || ({admin:'Admin / Super Admin',manager:'Manager',team_leader:'Team Leader',sales_executive:'Executive / Sales Executive'}[p?.role] || 'Executive / Sales Executive');
   const designationMeta = value => DESIGNATIONS.find(d=>d.value===value) || DESIGNATIONS[7];
   const roleLabel = role => ({admin:'Admin / Super Admin',manager:'Management',team_leader:'Team Leader',sales_executive:'Executive / Sales Executive'}[role] || role || '—');
   const today = () => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); };
@@ -87,7 +87,14 @@
     if(!current){status('कर्मचारी रिकॉर्ड नहीं मिला। Refresh करके दोबारा प्रयास करें।',true);return;}
     if(id===me.id&&patch.role!=='admin'){status('अपने Admin अधिकार स्वयं कम नहीं कर सकते।',true);return;}
     if(patch.role==='admin'&&id!==me.id&&!confirm('इस कर्मचारी को Admin अधिकार देना चाहते हैं? Admin को कंपनी के सभी रिकॉर्ड दिख सकते हैं।'))return;
-    if(patch.role==='manager'){patch.manager_id=null;patch.team_leader_id=null;}
+    if(patch.role==='manager'){
+      patch.team_leader_id=null;
+      const level=designationMeta(patch.designation||designationOf(current)).level;
+      if(level===0){patch.manager_id=null;}
+      else if(!patch.manager_id||!profiles.some(p=>p.id===patch.manager_id&&p.is_active&&p.role==='manager'&&designationMeta(designationOf(p)).level<level)){
+        status('इस पद के लिए ऊपर के स्तर का सक्रिय Reporting Manager चुनें।',true);return;
+      }
+    }
     if(patch.role==='team_leader'){
       patch.team_leader_id=null;
       if(patch.manager_id&&!profiles.some(p=>p.id===patch.manager_id&&p.role==='manager'&&p.is_active)){status('Team Leader का Reporting Manager केवल सक्रिय Manager हो सकता है।',true);return;}
