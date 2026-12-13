@@ -3,7 +3,19 @@
   const panel = $('staffControl');
   if (!panel) return;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const roleLabel = role => ({admin:'Admin',manager:'Manager',team_leader:'Team Leader',sales_executive:'Sales Executive'}[role] || role || '—');
+  const DESIGNATIONS = [
+    {value:'Admin / Super Admin', role:'admin', level:0},
+    {value:'Senior General Manager', role:'manager', level:1},
+    {value:'General Manager', role:'manager', level:2},
+    {value:'AGM – Assistant General Manager', role:'manager', level:3},
+    {value:'Senior Manager', role:'manager', level:4},
+    {value:'Manager', role:'manager', level:5},
+    {value:'Team Leader', role:'team_leader', level:6},
+    {value:'Executive / Sales Executive', role:'sales_executive', level:7}
+  ];
+  const designationOf = p => p?.designation || DESIGNATIONS.find(d=>d.role===p?.role)?.value || 'Executive / Sales Executive';
+  const designationMeta = value => DESIGNATIONS.find(d=>d.value===value) || DESIGNATIONS[7];
+  const roleLabel = role => ({admin:'Admin / Super Admin',manager:'Management',team_leader:'Team Leader',sales_executive:'Executive / Sales Executive'}[role] || role || '—');
   const today = () => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); };
   const dateLabel = value => value ? new Date(value+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—';
   let client=null, me=null, profiles=[], attendance=[], leaves=[], records=[];
@@ -37,7 +49,7 @@
       const manager=visible.find(x=>x.id===p.manager_id)?.full_name||'—';
       const leader=visible.find(x=>x.id===p.team_leader_id)?.full_name||'—';
       const isSelf=p.id===me.id;
-      const adminControls=canAdmin()?'<div class="sc-row-actions"><label>Role<select data-field="role" data-id="'+p.id+'">'+['admin','manager','team_leader','sales_executive'].map(r=>'<option value="'+r+'" '+(p.role===r?'selected':'')+'>'+roleLabel(r)+'</option>').join('')+'</select></label><label>Manager<select data-field="manager_id" data-id="'+p.id+'"><option value="">None</option>'+profiles.filter(x=>x.is_active&&x.role==='manager'&&x.id!==p.id).map(x=>'<option value="'+x.id+'" '+(p.manager_id===x.id?'selected':'')+'>'+esc(x.full_name)+'</option>').join('')+'</select></label><label>Team Leader<select data-field="team_leader_id" data-id="'+p.id+'"><option value="">None</option>'+profiles.filter(x=>x.is_active&&x.role==='team_leader'&&x.id!==p.id).map(x=>'<option value="'+x.id+'" '+(p.team_leader_id===x.id?'selected':'')+'>'+esc(x.full_name)+'</option>').join('')+'</select></label><button class="tiny" data-save-profile="'+p.id+'">Save</button><button class="tiny '+(p.is_active?'danger':'secondary')+'" data-toggle-profile="'+p.id+'">'+(p.is_active?'Deactivate':'Activate')+'</button></div>':'';
+      const adminControls=canAdmin()?'<div class="sc-row-actions"><label>Designation / पद<select data-field="designation" data-id="'+p.id+'">'+DESIGNATIONS.map(d=>'<option value="'+esc(d.value)+'" '+(designationOf(p)===d.value?'selected':'')+'>'+esc(d.value)+'</option>').join('')+'</select></label><label>Reporting Manager<select data-field="manager_id" data-id="'+p.id+'"><option value="">None</option>'+profiles.filter(x=>x.is_active&&x.role==='manager'&&x.id!==p.id&&designationMeta(designationOf(x)).level<designationMeta(designationOf(p)).level).map(x=>'<option value="'+x.id+'" '+(p.manager_id===x.id?'selected':'')+'>'+esc(x.full_name)+' · '+esc(designationOf(x))+'</option>').join('')+'</select></label><label>Team Leader<select data-field="team_leader_id" data-id="'+p.id+'"><option value="">None</option>'+profiles.filter(x=>x.is_active&&x.role==='team_leader'&&x.id!==p.id).map(x=>'<option value="'+x.id+'" '+(p.team_leader_id===x.id?'selected':'')+'>'+esc(x.full_name)+'</option>').join('')+'</select></label><button class="tiny" data-save-profile="'+p.id+'">Save</button><button class="tiny '+(p.is_active?'danger':'secondary')+'" data-toggle-profile="'+p.id+'">'+(p.is_active?'Deactivate':'Activate')+'</button></div>':'';
       const credentials=canAdmin()?'<div class="sc-credentials"><b>Login Details</b><small>Employee ID: <strong>'+esc(p.employee_code||'अभी जारी नहीं')+'</strong></small><small>Mobile / Login Number: <strong>'+esc(p.phone||'नंबर दर्ज नहीं')+'</strong></small><small>Password: <strong>पुराना Password सुरक्षा के कारण नहीं दिखता</strong></small><div class="sc-row-actions"><button type="button" class="tiny secondary" data-reset-password="'+p.id+'">Reset Password</button></div><small id="sc-reset-result-'+p.id+'" aria-live="polite"></small></div>':'';
       return '<article class="sc-person"><div class="sc-avatar">'+esc((p.full_name||'S').trim().slice(0,1).toUpperCase())+'</div><div class="sc-person-main"><div class="sc-person-head"><b>'+esc(p.full_name)+'</b><span class="sc-chip '+(p.is_active?'good':'off')+'">'+(p.is_active?'Active':'Inactive')+'</span></div><small>Employee ID: <strong>'+esc(p.employee_code||'अभी जारी नहीं')+'</strong></small><small>'+esc(p.designation||roleLabel(p.role))+' · '+esc(p.phone||'Contact not added')+'</small><small>Manager: '+esc(manager)+' · Team Leader: '+esc(leader)+'</small>'+credentials+adminControls+'</div></article>';
     }).join('')||'<p class="muted">इस Login के लिए कोई टीम रिकॉर्ड उपलब्ध नहीं है।</p>';
@@ -70,6 +82,7 @@
   async function saveProfile(id,button){
     const fields=[...$('scTeamList').querySelectorAll('[data-id="'+id+'"]')];
     const patch={};fields.forEach(el=>patch[el.dataset.field]=el.value||null);
+    if(patch.designation){patch.role=designationMeta(patch.designation).role;}
     const current=profiles.find(p=>p.id===id);
     if(!current){status('कर्मचारी रिकॉर्ड नहीं मिला। Refresh करके दोबारा प्रयास करें।',true);return;}
     if(id===me.id&&patch.role!=='admin'){status('अपने Admin अधिकार स्वयं कम नहीं कर सकते।',true);return;}
