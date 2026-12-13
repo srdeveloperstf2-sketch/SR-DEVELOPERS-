@@ -230,11 +230,10 @@ if(crmRefreshButton){
   try{
    if(!window.srCloudRefresh&&window.srCloudRetryInit){
     await window.srCloudRetryInit();
-    if(crmRefreshStatus)crmRefreshStatus.textContent='Cloud Sync फिर से जुड़ गया';
-    return;
    }
-   if(!window.srCloudRefresh)throw new Error('Cloud Sync तैयार नहीं है। कृपया फिर कोशिश करें।');
+   if(!window.srCloudRefresh)throw new Error('Cloud Sync तैयार नहीं है। Logout करके दोबारा Login करें; फिर Refresh दबाएँ।');
    const result=await window.srCloudRefresh();
+   render();
    if(crmRefreshStatus)crmRefreshStatus.textContent='अपडेट: '+result.updated+' बदले · '+result.removed+' हटाए गए';
   }catch(err){
    if(crmRefreshStatus)crmRefreshStatus.textContent='Refresh असफल: '+(err?.message||String(err));
@@ -245,6 +244,7 @@ if(crmRefreshButton){
 }
 window.addEventListener('sr-cloud-refresh-complete',e=>{
  const d=e.detail||{};
+ render();
  if(crmRefreshStatus)crmRefreshStatus.textContent='अपडेट: '+(d.updated||0)+' बदले · '+(d.removed||0)+' हटाए गए';
 });
 window.addEventListener('sr-cloud-ready',()=>{if(window.srCurrentProfile)scheduleMorningSummary()});window.addEventListener('sr-auth-ready',async()=>{try{const plugin=getLocalNotifications();if(plugin){const permitted=await askReminderPermission();if(permitted)await scheduleMorningSummary();}else await scheduleMorningSummary();}catch(e){console.warn('Notification startup check:',e)}});
