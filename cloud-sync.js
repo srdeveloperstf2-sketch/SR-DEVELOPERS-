@@ -1,15 +1,17 @@
 (() => {
   const types={leads:'lead',followups:'followup',visits:'visit',bookings:'booking',attendance:'attendance',callLogs:'call_log',inventory:'inventory',payments:'payment',partners:'partner',partnerPayouts:'partner_payout',messages:'message',resources:'resource'};
   const reverse=Object.fromEntries(Object.entries(types).map(([k,v])=>[v,k]));
-  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set();
+  let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set(),lastRefreshAt=new Date(0).toISOString(),refreshInFlight=null,tombstoneEventSequence=0;
+  const tombstoneEventChanges=new Map();
+  const refreshCheckpointKey=()=>`srcrm_refresh_checkpoint_v1:${user?.id||'unknown'}`;
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
   const normalize=(item)=>({...item,id:item.id||uuid()});
   function ownerFor(key,item,db){
     const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
     if(key==='leads') return item.owner_id||item.ownerId||byName(item.assigned)||user.id;
-    if(['followups','visits','bookings'].includes(key)){
-      const lead=(db.leads||[]).find(x=>x.id===item.lead);
+    if(['followups','visits','bookings','callLogs'].includes(key)){
+      const lead=(db.leads||[]).find(x=>x.id===(item.lead||item.lead_id));
       // Fail closed if a parent lead is not hydrated: do not silently reassign
       // child activity to the current user during background migration.
       return item.owner_id||item.ownerId||(lead?(lead.owner_id||lead.ownerId||byName(lead.assigned)):null)||null;
@@ -17,6 +19,28 @@
     return item.owner_id||item.ownerId||user.id;
   }
   const isAdmin=()=>String(profile?.role||'').trim().toLowerCase()==='admin';
+  function setStaffDirectory(profiles){
+    const activeProfiles=Array.isArray(profiles)?profiles:[];
+    profileByName=new Map(activeProfiles.map(p=>[String(p.full_name||'').trim().toLowerCase(),p.id]));
+    window.srEmployeeDirectory=activeProfiles;
+    const currentRole=String(profile?.role||'').trim().toLowerCase().replace(/[\s-]+/g,'_');
+    const allowed=new Set([user.id]);
+    if(currentRole==='admin') activeProfiles.forEach(p=>allowed.add(p.id));
+    else {
+      const visible=[...activeProfiles,{...profile,id:user.id}];
+      let changed=true;
+      while(changed){
+        changed=false;
+        for(const p of visible){
+          if(allowed.has(p.id))continue;
+          const isTeamLeaderMember=currentRole==='team_leader'&&p.team_leader_id===user.id;
+          const reportsToVisible=currentRole==='manager'&&(allowed.has(p.manager_id)||allowed.has(p.team_leader_id));
+          if(isTeamLeaderMember||reportsToVisible){allowed.add(p.id);changed=true;}
+        }
+      }
+    }
+    accessibleOwnerIds=allowed;
+  }
   const canWriteOwner=ownerId=>!!ownerId&&(isAdmin()||ownerId===user?.id||accessibleOwnerIds.has(ownerId));
   async function persist(db){
     if(!ready||!client||!user)return;
@@ -27,6 +51,11 @@
         const item=raw;
         // Tombstones are authoritative across every sync path, not only background migration.
         if(key==='leads'&&deletedLeadIds.has(item.id))continue;
+        const parentLeadId=item.lead||item.lead_id;
+        const isLeadChild=['followups','visits','bookings','callLogs'].includes(key);
+        if(isLeadChild&&!parentLeadId)continue;
+        if(isLeadChild&&deletedLeadIds.has(String(parentLeadId)))continue;
+        if(['followups','visits','bookings'].includes(key)&&deletedLeadIds.has(item.lead))continue;
         const ownerId=ownerFor(key,item,db);
         // Never try to upload another employee's locally cached records.
         // Supabase RLS allows only the signed-in user, Admin, or visible team owners.
@@ -117,6 +146,13 @@
   async function init(supabase,userData,profileData){
     client=supabase;user=userData;profile=profileData;ready=false;
     window.srCloudReady=false;
+    const initializationStartedAt=new Date().toISOString();
+    try{
+      const checkpoint=localStorage.getItem(refreshCheckpointKey());
+      lastRefreshAt=checkpoint&&Number.isFinite(Date.parse(checkpoint))?checkpoint:initializationStartedAt;
+    }catch(_){lastRefreshAt=initializationStartedAt;}
+    tombstoneEventChanges.clear();
+    tombstoneEventSequence=0;
     // Start independent login-critical reads together to avoid serial network round trips.
     // Do not defer the complete tombstone set: it must be authoritative before local sync.
     const [profilesResult,deletedFirst,first]=await Promise.all([
@@ -128,27 +164,9 @@
     if(profilesError) throw new Error('Staff directory load failed: '+profilesError.message);
     if(deletedFirst.error) throw new Error('Cloud deleted-lead state load failed: '+deletedFirst.error.message);
     if(first.error){console.error(first.error);throw new Error('Cloud data load failed: '+first.error.message)}
-    profileByName=new Map((profiles||[]).map(p=>[String(p.full_name||'').trim().toLowerCase(),p.id]));
-    window.srEmployeeDirectory=profiles||[];
-    // Client writes are limited to self and the authenticated user's reporting tree.
+    // Client writes and visibility checks follow the active reporting tree.
     // Supabase RLS remains the authoritative access-control boundary.
-    const currentRole=String(profile?.role||'').trim().toLowerCase().replace(/[\s-]+/g,'_');
-    const allowed=new Set([user.id]);
-    if(currentRole==='admin') (profiles||[]).forEach(p=>allowed.add(p.id));
-    else {
-      const visible=[...(profiles||[]),{...profile,id:user.id}];
-      let changed=true;
-      while(changed){
-        changed=false;
-        for(const p of visible){
-          if(allowed.has(p.id))continue;
-          const isTeamLeaderMember=currentRole==='team_leader'&&p.team_leader_id===user.id;
-          const reportsToVisible=currentRole==='manager'&&(allowed.has(p.manager_id)||allowed.has(p.team_leader_id));
-          if(isTeamLeaderMember||reportsToVisible){allowed.add(p.id);changed=true;}
-        }
-      }
-    }
-    accessibleOwnerIds=allowed;
+    setStaffDirectory(profiles||[]);
     // Load the first page immediately; fetch additional pages only when needed.
     // This avoids a slow unbounded response while preserving every visible CRM record.
     // Keep the login-critical request deliberately small. The remaining records
@@ -196,12 +214,14 @@
     const restricted=Array.isArray(db._restrictedCache)?db._restrictedCache:[];
     const restored=[];
     const visibleOwner=(key,item)=>{
+      if(key==='leads'&&deletedLeadIds.has(item.id))return false;
+      if(['followups','visits','bookings','callLogs'].includes(key)&&deletedLeadIds.has(item.lead||item.lead_id))return false;
       if(isAdmin())return true;
       if(item.created_by===user.id||item.createdById===user.id)return true;
       const byNameLocal=name=>profileByName.get(String(name||'').trim().toLowerCase());
       let owner=item.owner_id||item.ownerId||byNameLocal(item.assigned);
-      if(!owner&&['followups','visits','bookings'].includes(key)){
-        const lead=(db.leads||[]).find(x=>x.id===item.lead);
+      if(!owner&&['followups','visits','bookings','callLogs'].includes(key)){
+        const lead=(db.leads||[]).find(x=>x.id===(item.lead||item.lead_id));
         owner=lead?.owner_id||lead?.ownerId||byNameLocal(lead?.assigned)||lead?.created_by;
       }
       return !!owner&&accessibleOwnerIds.has(owner);
@@ -230,10 +250,28 @@
       if(tombstoneChannel)client.removeChannel(tombstoneChannel);
       tombstoneChannel=client.channel('srcrm-lead-tombstones-'+user.id)
         .on('postgres_changes',{event:'*',schema:'public',table:'crm_record_tombstones',filter:'record_type=eq.lead'},event=>{
-          if(event?.eventType==='DELETE')return;
           const recordId=event?.new?.record_id||event?.old?.record_id;
           if(!recordId)return;
+          if(event?.eventType==='DELETE'){
+            tombstoneEventSequence++;
+            tombstoneEventChanges.set(recordId,{sequence:tombstoneEventSequence,exists:false});
+            deletedLeadIds.delete(recordId);
+            if(ready)setTimeout(()=>refreshFromCloud().catch(err=>console.warn('Restored lead refresh failed:',err)),0);
+            return;
+          }
+          const exists=true;
+          tombstoneEventSequence++;
+          tombstoneEventChanges.set(recordId,{sequence:tombstoneEventSequence,exists});
+          deletedLeadIds.add(recordId);
           db.leads=(db.leads||[]).filter(item=>item.id!==recordId);
+          for(const key of ['followups','visits','bookings','callLogs']){
+            const hidden=(db[key]||[]).filter(item=>String(item.lead||item.lead_id||'')===String(recordId));
+            if(hidden.length){
+              db._restrictedCache=db._restrictedCache||[];
+              for(const item of hidden)db._restrictedCache.push({key,item});
+              db[key]=(db[key]||[]).filter(item=>String(item.lead||item.lead_id||'')!==String(recordId));
+            }
+          }
           safeCacheSave(db);
           window.srRender?.();
           window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{recordId}}));
@@ -253,7 +291,7 @@
     const loadedCount=data.length;
     // Do not hold the login screen open while uploading old local records.
     // Background migration is safe: only records owned by this user/Admin are queued.
-    const backgroundUpload=async()=>{
+    async function backgroundUpload(){
       const missing=[];let skippedLocal=0;
       // The first login page contains only 250 rows. Do not treat every locally
       // cached row outside that page as missing: doing so re-upserts archived
@@ -271,6 +309,9 @@
         // A tombstone is authoritative. Never upload a stale local lead with
         // the same ID, even when it is absent from crm_records.
         if(key==='leads'&&deletedLeadIds.has(item.id)){skippedLocal++;continue;}
+        const parentLeadId=item.lead||item.lead_id;
+        const isLeadChild=['followups','visits','bookings','callLogs'].includes(key);
+        if(isLeadChild&&(!parentLeadId||deletedLeadIds.has(String(parentLeadId)))){skippedLocal++;continue;}
         if(remoteIds.has(item.id))continue;
         const ownerId=ownerFor(key,item,db);
         if(!canWriteOwner(ownerId)||(item.created_by&&item.created_by!==user.id&&!isAdmin())){skippedLocal++;continue;}
@@ -328,6 +369,166 @@
     window.dispatchEvent(new CustomEvent('sr-cloud-ready',{detail:{count:loadedCount,uploaded:0,skippedLocal:0,role:profile.role}}));
     return {loaded:loadedCount,uploaded:0,skippedLocal:0,backgroundLoading:hasMorePages};
   }
+  async function refreshFromCloud(){
+    if(!ready||!client||!user)throw new Error('पहले CRM में Login करें।');
+    if(refreshInFlight)return refreshInFlight;
+    refreshInFlight=(async()=>{
+      const db=window.srDb;
+      if(!db||typeof db!=='object')throw new Error('CRM data अभी तैयार नहीं है।');
+      const activeUserId=user.id;
+      const since=lastRefreshAt;
+      const refreshStartedAt=new Date().toISOString();
+      const eventSequenceAtStart=tombstoneEventSequence;
+      const pageSize=250;
+      const snapshots=Object.fromEntries(Object.keys(types).map(key=>[
+        key,new Map((db[key]||[]).filter(item=>item?.id).map(item=>[item.id,JSON.stringify(item)]))
+      ]));
+      const localIndexes=Object.fromEntries(Object.keys(types).map(key=>[
+        key,new Map((db[key]||[]).filter(item=>item?.id).map(item=>[item.id,item]))
+      ]));
+      for(const cached of (db._restrictedCache||[]))if(types[cached?.key]&&cached.item?.id&&!snapshots[cached.key].has(cached.item.id)){
+        snapshots[cached.key].set(cached.item.id,JSON.stringify(cached.item));
+        localIndexes[cached.key].set(cached.item.id,cached.item);
+      }
+      const changedDuringRefresh=(key,id)=>{
+        const had=snapshots[key]?.has(id)||false;
+        const current=(db[key]||[]).find(item=>item.id===id)||null;
+        if(!had)return !!current;
+        if(!current)return true;
+        return snapshots[key].get(id)!==JSON.stringify(current);
+      };
+      const [profilesResult]=await Promise.all([
+        client.from('profiles').select('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active').eq('is_active',true)
+      ]);
+      if(profilesResult.error)throw new Error('Staff access refresh failed: '+profilesResult.error.message);
+      const profiles=profilesResult.data||[];
+      const currentProfile=profiles.find(item=>item.id===activeUserId);
+      if(!currentProfile)throw new Error('Staff access refresh failed: active profile was not found.');
+
+      const changedRows=[];
+      for(let from=0;;from+=pageSize){
+        const {data:page,error}=await client.from('crm_records')
+          .select('id,record_type,payload,owner_id,created_by,updated_at')
+          .gte('updated_at',since).order('updated_at',{ascending:true}).order('id',{ascending:true})
+          .range(from,from+pageSize-1);
+        if(error)throw new Error('Lead refresh failed: '+error.message);
+        changedRows.push(...(page||[]));
+        if((page||[]).length<pageSize)break;
+      }
+
+      const refreshedTombstones=new Set();
+      for(let from=0;;from+=500){
+        const {data:page,error}=await client.from('crm_record_tombstones').select('record_id,record_type')
+          .eq('record_type','lead').order('record_id',{ascending:true}).range(from,from+499);
+        if(error)throw new Error('Deleted lead state refresh failed: '+error.message);
+        for(const item of (page||[]))if(item.record_id)refreshedTombstones.add(item.record_id);
+        if((page||[]).length<500)break;
+      }
+      for(const [recordId,change] of tombstoneEventChanges){
+        if(change.sequence<=eventSequenceAtStart)continue;
+        if(change.exists)refreshedTombstones.add(recordId);
+        else refreshedTombstones.delete(recordId);
+      }
+      if(!ready||user?.id!==activeUserId)throw new Error('Login session changed during refresh.');
+
+      profile={...profile,...currentProfile};
+      window.srCurrentProfile={...(window.srCurrentProfile||{}),...profile};
+      setStaffDirectory(profiles);
+      window.srSetProfiles?.(profiles);
+      window.dispatchEvent(new CustomEvent('sr-profile-refreshed',{detail:{profile}}));
+      deletedLeadIds=refreshedTombstones;
+      const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
+      const isSuppressed=(key,item)=>(key==='leads'&&deletedLeadIds.has(item.id))||
+        (['followups','visits','bookings','callLogs'].includes(key)&&deletedLeadIds.has(item.lead||item.lead_id));
+      const canSee=(key,item)=>{
+        if(isSuppressed(key,item))return false;
+        if(isAdmin())return true;
+        if(item.created_by===user.id||item.createdById===user.id)return true;
+        let owner=item.owner_id||item.ownerId||byName(item.assigned);
+        if(!owner&&['followups','visits','bookings','callLogs'].includes(key)){
+          const lead=(db.leads||[]).find(record=>record.id===(item.lead||item.lead_id));
+          owner=lead?.owner_id||lead?.ownerId||byName(lead?.assigned)||lead?.created_by;
+        }
+        return !!owner&&accessibleOwnerIds.has(owner);
+      };
+      let removed=0,updated=0,deferredUpdatedAt=null;
+      const restricted=Array.isArray(db._restrictedCache)?db._restrictedCache:[];
+      const remainingRestricted=[];
+      for(const cached of restricted){
+        if(!types[cached.key]||!cached.item||isSuppressed(cached.key,cached.item))continue;
+        if(canSee(cached.key,cached.item)){
+          const list=db[cached.key]||(db[cached.key]=[]);
+          if(!list.some(item=>item.id===cached.item.id))list.push(cached.item);
+        }else remainingRestricted.push(cached);
+      }
+      const nextRestricted=[...remainingRestricted];
+      for(const key of Object.keys(types)){
+        const visible=[];
+        for(const item of (db[key]||[])){
+          if(isSuppressed(key,item)){
+            if(key==='leads')removed++;
+            else nextRestricted.push({key,item});
+            continue;
+          }
+          if(canSee(key,item))visible.push(item);
+          else nextRestricted.push({key,item});
+        }
+        db[key]=visible;
+      }
+      const restrictedIds=new Set();
+      db._restrictedCache=nextRestricted.filter(item=>{
+        const key=item?.key+'\u0000'+item?.item?.id;
+        if(restrictedIds.has(key))return false;
+        restrictedIds.add(key);return true;
+      });
+      for(const row of changedRows){
+        const key=reverse[row.record_type];if(!key)continue;
+        const payload={...(row.payload||{}),id:row.id,owner_id:row.owner_id,created_by:row.created_by};
+        if(key==='leads'&&deletedLeadIds.has(row.id))continue;
+        if(isSuppressed(key,payload)){
+          if(key==='leads')removed++;
+          continue;
+        }
+        if(!canSee(key,payload)){
+          const stash=db._restrictedCache||(db._restrictedCache=[]);
+          if(!stash.some(item=>item.key===key&&item.item?.id===row.id))stash.push({key,item:payload});
+          continue;
+        }
+        const current=localIndexes[key]?.get(row.id);
+        if(changedDuringRefresh(key,row.id)){
+          const changedAt=Date.parse(row.updated_at||'');
+          if(Number.isFinite(changedAt)&&changedAt<Date.parse(refreshStartedAt)&&
+             (!deferredUpdatedAt||changedAt<deferredUpdatedAt))deferredUpdatedAt=changedAt;
+          continue;
+        }
+        if(current){
+          const list=db[key]||(db[key]=[]);
+          const index=list.findIndex(item=>item.id===row.id);
+          if(index>=0)list[index]=payload;
+          else{list.push(payload);updated++;}
+        }else{
+          const list=db[key]||(db[key]=[]);
+          list.push(payload);updated++;
+        }
+      }
+      // Start-time checkpointing leaves any server edits made during this pass
+      // eligible for the next pass. Local edits skipped above also hold back
+      // the checkpoint when their cloud version predates this pass.
+      lastRefreshAt=refreshStartedAt;
+      if(deferredUpdatedAt&&deferredUpdatedAt<Date.parse(lastRefreshAt))
+        lastRefreshAt=new Date(deferredUpdatedAt-1).toISOString();
+      if(!safeCacheSave(db)){lastRefreshAt=since;throw new Error('CRM local cache save failed; refresh checkpoint was not advanced.');}
+      try{localStorage.setItem(refreshCheckpointKey(),lastRefreshAt);}
+      catch(err){lastRefreshAt=since;console.warn('CRM refresh checkpoint could not be saved; the next refresh will retry:',err);}
+      for(const [recordId,change] of tombstoneEventChanges)
+        if(change.sequence<=tombstoneEventSequence)tombstoneEventChanges.delete(recordId);
+      window.srRender?.();
+      window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:{updated,removed}}));
+      return {updated,removed};
+    })();
+    try{return await refreshInFlight;}finally{refreshInFlight=null;}
+  }
+  window.srCloudRefresh=refreshFromCloud;
   window.srCloudInit=init;
   window.addEventListener('online',async()=>{if(!ready||!window.srDb)return;try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes still waiting:',err.message)}try{await persist(window.srDb)}catch(err){console.warn('CRM cloud sync retry failed:',err.message)}});
 })();

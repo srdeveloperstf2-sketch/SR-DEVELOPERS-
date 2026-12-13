@@ -18,11 +18,24 @@
     const staffAccountsPanel=document.getElementById('staffAccountsPanel');
     if(staffAccountsPanel) staffAccountsPanel.hidden=!adminMode;
     signOut.hidden=false;
+    const refreshButton=document.getElementById('crmRefresh');
+    if(refreshButton)refreshButton.hidden=false;
     ensurePasswordPanel();
     window.dispatchEvent(new CustomEvent('sr-auth-ready',{detail:{user,profile}}));
     // Team profiles are loaded after cloud sync in verifySession.
   };
-  const showGate = () => { window.srCurrentProfile=null; login.hidden=false; appHeader.hidden=true; appMain.hidden=true; if(footer)footer.hidden=true; signOut.hidden=true; window.dispatchEvent(new CustomEvent('sr-auth-logout')); };
+  const showGate = () => { window.srCurrentProfile=null; login.hidden=false; appHeader.hidden=true; appMain.hidden=true; if(footer)footer.hidden=true; signOut.hidden=true; const refreshButton=document.getElementById('crmRefresh');if(refreshButton)refreshButton.hidden=true;window.dispatchEvent(new CustomEvent('sr-auth-logout')); };
+  window.addEventListener('sr-profile-refreshed',event=>{
+    const profile=event.detail?.profile;
+    if(!profile)return;
+    window.srCurrentProfile={...(window.srCurrentProfile||{}),...profile};
+    const adminMode=isAdminProfile(profile);
+    document.querySelectorAll('.admin-only').forEach(el=>el.hidden=!adminMode);
+    const staffAccountsPanel=document.getElementById('staffAccountsPanel');
+    if(staffAccountsPanel)staffAccountsPanel.hidden=!adminMode;
+    const label=document.getElementById('sessionUser');
+    if(label)label.textContent=(profile.full_name||profile.email||'Staff')+' · '+(profile.designation||({admin:'Admin',manager:'Manager',team_leader:'Team Leader',sales_executive:'Sales Executive'}[profile.role]||profile.role))+' · '+(profile.employee_code||'Employee ID उपलब्ध नहीं');
+  });
   showGate();
   if (!cfg.url || !cfg.publishableKey || !window.supabase) {
     setState('Supabase configuration missing. Admin से संपर्क करें।',true); return;
@@ -169,8 +182,19 @@
       setState('Cloud sync जुड़ा है · '+sync.loaded+' जरूरी रिकॉर्ड तुरंत लोड · '+(sync.backgroundLoading?'बाकी डेटा background में लोड हो रहा है':'सभी रिकॉर्ड लोड')+' · '+sync.uploaded+' अपलोड'+(sync.skippedLocal?' · '+sync.skippedLocal+' दूसरे Staff के Local रिकॉर्ड सुरक्षा के कारण रोके गए':''));
       // showApp already emitted sr-auth-ready once; do not trigger native plugins twice.
     } catch(syncError) {
-      showGate();
-      setState('Cloud Sync शुरू नहीं हुआ: '+(syncError?.message||String(syncError))+' — Admin से संपर्क करें।',true);
+      // Cloud/data timeouts happen after Supabase has already verified identity.
+      // Keep the staff session active and let them retry without logging out.
+      window.srCloudReady=false;
+      window.srCurrentProfile={id:session.user.id,email:session.user.email,...data};
+      window.srCloudRetryInit=async()=>{
+        const retry=await window.srCloudInit(client,session.user,data);
+        window.srCloudRetryInit=null;
+        setState('Cloud Sync फिर से जुड़ गया · '+retry.loaded+' जरूरी रिकॉर्ड लोड हुए।');
+        return retry;
+      };
+      showApp(session.user,data);
+      setState('आपका Login सुरक्षित है, लेकिन Cloud Sync अभी धीमा/अनुपलब्ध है: '+(syncError?.message||String(syncError))+'। नेटवर्क उपलब्ध होने पर Refresh करें; Admin को सूचना दी गई है।',true);
+      window.dispatchEvent(new CustomEvent('sr-cloud-init-failed',{detail:{message:syncError?.message||String(syncError)}}));
     }
     })();
     try { return await verificationInFlight; }
@@ -371,8 +395,31 @@
   });
 
   client.auth.getSession().then(({data})=>{if(!passwordRecoveryMode) verifySession(data.session);});
+  // Remember only the employee identifier on this device. Never store a
+  // plaintext password; browsers and Android provide password managers for that.
+  const loginIdInput=document.getElementById('loginEmail');
+  const rememberLoginId=document.getElementById('rememberLoginId');
+  if(loginIdInput&&rememberLoginId){
+    try{
+      const remembered=localStorage.getItem('srcrm_remembered_login_id')||'';
+      if(remembered){loginIdInput.value=remembered;rememberLoginId.checked=true;}
+    }catch(err){console.warn('Remembered employee ID is unavailable:',err);}
+    const saveLoginId=()=>{
+      try{
+        if(rememberLoginId.checked){
+          const value=loginIdInput.value.trim();
+          if(value)localStorage.setItem('srcrm_remembered_login_id',value);
+        }else localStorage.removeItem('srcrm_remembered_login_id');
+      }catch(err){console.warn('Remembered employee ID could not be saved:',err);}
+    };
+    loginIdInput.addEventListener('change',saveLoginId);
+    rememberLoginId.addEventListener('change',saveLoginId);
+  }
   form.addEventListener('submit',async e=>{
     e.preventDefault();
+    if(loginIdInput&&rememberLoginId&&rememberLoginId.checked){
+      try{const value=loginIdInput.value.trim();if(value)localStorage.setItem('srcrm_remembered_login_id',value);}catch(err){console.warn('Remembered employee ID could not be saved:',err);}
+    }
     btn.disabled=true; btn.textContent='लॉगिन हो रहा है…'; setState('आपकी जानकारी जाँची जा रही है।');
     const identifier=document.getElementById('loginEmail').value.trim();
     const password=document.getElementById('loginPassword').value;
