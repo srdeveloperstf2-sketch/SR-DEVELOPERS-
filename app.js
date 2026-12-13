@@ -162,10 +162,11 @@ window.del=async(k,id)=>{
  if(!confirm('इस रिकॉर्ड को हटाएँ?'))return;
  const related=[];
  if(k==='leads'){
+  const belongsToLead=item=>String(item?.lead||item?.lead_id||'')===String(id);
   for(const type of ['followups','visits','bookings','callLogs']){
-   const matches=(db[type]||[]).filter(x=>x.lead===id);
+   const matches=(db[type]||[]).filter(belongsToLead);
    for(const item of matches){if(type==='followups')cancelReminder('followup',item.id);if(type==='visits')cancelReminder('visit',item.id);related.push({key:type,id:item.id});}
-   db[type]=(db[type]||[]).filter(x=>x.lead!==id);
+   db[type]=(db[type]||[]).filter(item=>!belongsToLead(item));
   }
  }else if(k==='followups')cancelReminder('followup',id);
  else if(k==='visits')cancelReminder('visit',id);
@@ -220,7 +221,33 @@ $('paymentForm').onsubmit=e=>{e.preventDefault();if(!$('pBooking').value){alert(
 $('partnerForm').onsubmit=e=>{e.preventDefault();db.partners.push({id:crypto.randomUUID(),name:$('cpName').value,phone:$('cpPhone').value,firm:$('cpFirm').value,type:$('cpType').value,manager:$('cpManager').value,area:$('cpArea').value,kycRef:$('cpKyc').value,commission:$('cpCommission').value,project:$('cpProject').value,status:$('cpStatus').value});e.target.reset();save();render();alert('Channel partner सेव हो गया।')};$('payoutForm').onsubmit=e=>{e.preventDefault();db.partnerPayouts.push({id:crypto.randomUUID(),partner:$('payPartner').value,booking:$('payBooking').value,amount:$('payAmount').value,status:$('payStatus').value,date:$('payDate').value,ref:$('payRef').value,notes:$('payNotes').value});e.target.reset();save();render();alert('Broker commission entry सेव हो गई।')};
 let leadSearchTimer; $('leadSearch').oninput=()=>{clearTimeout(leadSearchTimer);leadSearchTimer=setTimeout(render,180)};$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='sr-developers-crm-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!x.leads||!x.staff)throw Error();db=x;save();render();alert('Backup restore हो गया।')}catch{alert('यह backup file सही नहीं है।')}};
-window.srDb=db;window.srRender=render;window.addEventListener('sr-cloud-ready',()=>{if(window.srCurrentProfile)scheduleMorningSummary()});window.addEventListener('sr-auth-ready',async()=>{try{const plugin=getLocalNotifications();if(plugin){const permitted=await askReminderPermission();if(permitted)await scheduleMorningSummary();}else await scheduleMorningSummary();}catch(e){console.warn('Notification startup check:',e)}});
+window.srDb=db;window.srRender=render;
+const crmRefreshButton=$('crmRefresh'),crmRefreshStatus=$('crmRefreshStatus');
+if(crmRefreshButton){
+ crmRefreshButton.addEventListener('click',async()=>{
+  crmRefreshButton.disabled=true;crmRefreshButton.textContent='↻ Loading…';
+  if(crmRefreshStatus)crmRefreshStatus.textContent='नई CRM जानकारी जाँची जा रही है…';
+  try{
+   if(!window.srCloudRefresh&&window.srCloudRetryInit){
+    await window.srCloudRetryInit();
+    if(crmRefreshStatus)crmRefreshStatus.textContent='Cloud Sync फिर से जुड़ गया';
+    return;
+   }
+   if(!window.srCloudRefresh)throw new Error('Cloud Sync तैयार नहीं है। कृपया फिर कोशिश करें।');
+   const result=await window.srCloudRefresh();
+   if(crmRefreshStatus)crmRefreshStatus.textContent='अपडेट: '+result.updated+' बदले · '+result.removed+' हटाए गए';
+  }catch(err){
+   if(crmRefreshStatus)crmRefreshStatus.textContent='Refresh असफल: '+(err?.message||String(err));
+  }finally{
+   crmRefreshButton.disabled=false;crmRefreshButton.textContent='↻ Refresh Leads';
+  }
+ });
+}
+window.addEventListener('sr-cloud-refresh-complete',e=>{
+ const d=e.detail||{};
+ if(crmRefreshStatus)crmRefreshStatus.textContent='अपडेट: '+(d.updated||0)+' बदले · '+(d.removed||0)+' हटाए गए';
+});
+window.addEventListener('sr-cloud-ready',()=>{if(window.srCurrentProfile)scheduleMorningSummary()});window.addEventListener('sr-auth-ready',async()=>{try{const plugin=getLocalNotifications();if(plugin){const permitted=await askReminderPermission();if(permitted)await scheduleMorningSummary();}else await scheduleMorningSummary();}catch(e){console.warn('Notification startup check:',e)}});
 window.srSetProfiles=profiles=>{
  const local=String(window.srCurrentProfile?.role||'').trim().toLowerCase()==='admin'?(db.staff||[]).filter(x=>!x.profileId):[];
  const mapped=(profiles||[]).map(p=>({id:p.id,profileId:p.id,name:p.full_name||p.email||'Staff',phone:p.phone||'',role:p.designation||(p.role==='sales_executive'?'Sales Executive':p.role==='team_leader'?'Team Leader':p.role==='manager'?'Manager':'Admin'),employee_code:p.employee_code||'',designation:p.designation||'',target:'',managerId:p.manager_id||'',managerName:(profiles||[]).find(m=>m.id===p.manager_id)?.full_name||'',active:p.is_active!==false}));
