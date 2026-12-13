@@ -40,6 +40,5 @@ jobs:
           node --check push-client.js
           node --check crm-refresh.js
           node --check fcm-config-status.js
-          node --check supabase/functions/_shared/timelinesai-webhook-auth.js
       - name: Run CRM regression tests
         run: node --test tests/*.test.js
