@@ -52,3 +52,24 @@ test('call logs inherit visibility and ownership from their parent lead', () => 
   assert.match(visibility, /\['followups','visits','bookings','callLogs'\]/,
     'call logs without an explicit owner must be checked against their parent lead');
 });
+
+test('background hydration fails closed for orphan child activity', () => {
+  const backgroundStart = cloud.indexOf('async function backgroundUpload');
+  const backgroundEnd = cloud.indexOf('window.srRender?.();', backgroundStart);
+  assert.ok(backgroundStart >= 0 && backgroundEnd > backgroundStart,
+    'background upload implementation must exist');
+  const background = cloud.slice(backgroundStart, backgroundEnd);
+  assert.match(background, /\['followups','visits','bookings','callLogs'\]\.includes\(key\)&&\(!parentLeadId\|\|deletedLeadIds\.has\(String\(parentLeadId\)\)\)/,
+    'orphan and tombstoned child rows must never enter background upload');
+});
+
+test('incremental refresh resolves legacy call log visibility from parent lead', () => {
+  const start = cloud.indexOf('const canSee=');
+  const end = cloud.indexOf('// Pull only rows changed', start);
+  assert.ok(start >= 0 && end > start, 'incremental refresh visibility function must exist');
+  const canSee = cloud.slice(start, end);
+  assert.match(canSee, /\['followups','visits','bookings','callLogs'\]/,
+    'legacy call logs must inherit the parent lead reporting-line visibility');
+  assert.match(canSee, /const leadId=item\.lead\|\|item\.lead_id/,
+    'legacy lead_id must be supported during incremental refresh');
+});
