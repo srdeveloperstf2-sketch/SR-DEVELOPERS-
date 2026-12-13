@@ -35,3 +35,20 @@ test('legacy lead_id links are included in local child cleanup and reminder canc
   assert.match(helper, /sr-cancel-lead-reminders/,
     'follow-up and visit reminders must be cancelled when the parent lead is removed');
 });
+test('call logs inherit visibility and ownership from their parent lead', () => {
+  const ownerStart = cloud.indexOf('function ownerFor(');
+  const ownerEnd = cloud.indexOf('const isAdmin=', ownerStart);
+  assert.ok(ownerStart >= 0 && ownerEnd > ownerStart, 'ownerFor implementation must exist');
+  const owner = cloud.slice(ownerStart, ownerEnd);
+  assert.match(owner, /\['followups','visits','bookings','callLogs'\]/,
+    'call logs must use the parent-lead ownership path, not default to the current user');
+  assert.match(owner, /const leadId=item\.lead\|\|item\.lead_id/,
+    'legacy lead_id must resolve ownership for call logs');
+
+  const visibilityStart = cloud.indexOf('const visibleOwner=');
+  const visibilityEnd = cloud.indexOf('for(const cached of restricted)', visibilityStart);
+  assert.ok(visibilityStart >= 0 && visibilityEnd > visibilityStart, 'visibleOwner filter must exist');
+  const visibility = cloud.slice(visibilityStart, visibilityEnd);
+  assert.match(visibility, /\['followups','visits','bookings','callLogs'\]/,
+    'call logs without an explicit owner must be checked against their parent lead');
+});
