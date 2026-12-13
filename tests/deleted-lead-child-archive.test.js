@@ -54,8 +54,8 @@ test('call logs inherit visibility and ownership from their parent lead', () => 
 });
 
 test('background hydration fails closed for orphan child activity', () => {
-  const backgroundStart = cloud.indexOf('async function backgroundUpload');
-  const backgroundEnd = cloud.indexOf('window.srRender?.();', backgroundStart);
+  const backgroundStart = cloud.indexOf('const backgroundUpload=async()=>');
+  const backgroundEnd = cloud.indexOf("window.dispatchEvent(new CustomEvent('sr-cloud-background-sync'", backgroundStart);
   assert.ok(backgroundStart >= 0 && backgroundEnd > backgroundStart,
     'background upload implementation must exist');
   const background = cloud.slice(backgroundStart, backgroundEnd);
