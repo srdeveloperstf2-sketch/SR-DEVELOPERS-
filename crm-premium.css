@@ -314,3 +314,13 @@ nav button[data-tab].active{background:var(--module,var(--sr-green));border-colo
  .portal-brand img{width:min(100%,270px)}
  .brand-logo{width:88px!important;height:40px!important}
 }
+
+/* Logo visibility fix: remove empty canvas margins and give the mark its own space */
+.portal-brand{width:100%;gap:8px;padding:8px 0 18px}
+.portal-brand img{width:min(100%,360px);height:auto;max-height:190px;object-fit:contain;object-position:center}
+.brand-logo{width:150px!important;height:64px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;overflow:visible!important}
+.brand-logo img{width:100%!important;height:100%!important;object-fit:contain!important;object-position:center}
+@media(max-width:560px){
+ .portal-brand img{width:min(100%,320px);max-height:170px}
+ .brand-logo{width:112px!important;height:50px!important}
+}
