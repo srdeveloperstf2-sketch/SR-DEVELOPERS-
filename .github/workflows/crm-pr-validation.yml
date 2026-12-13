@@ -14,6 +14,7 @@ on:
       - 'notifications.js'
       - 'staff-control.js'
       - 'push-client.js'
+      - 'RELEASE_READINESS_AUDIT.md'
       - 'tests/**'
       - 'supabase/**'
       - '.github/workflows/crm-pr-validation.yml'

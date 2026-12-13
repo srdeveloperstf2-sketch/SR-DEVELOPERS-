@@ -6,20 +6,20 @@ Production Supabase project: `amzqgvyslzvhcilawunc`
 
 ## Release decision
 
-**Not certified for production release.** The six CRM refresh/session regressions and the non-reloading cloud refresh control are fixed in this working branch and pass local tests. Production remains blocked by unsafe live database grants, missing backup/restore evidence, unverified credentials, untested roles/integrations, and unmeasured scale.
+**Not certified for production release.** The six CRM refresh/session regressions and the non-reloading cloud refresh control are fixed through PR #54 code commit `ee0c43152e2d1b99d7fe221d4c208683fd6c3c00`. Local tests pass 34/34, and GitHub PR validation run [#49110860955](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49110860955) passed. Production remains blocked by unsafe live database grants, missing backup/restore evidence, unverified credentials, untested roles/integrations, and unmeasured scale.
 
 This audit made no production database changes, deployments, account changes, or customer-data changes. The synced project `sources/` directory was treated as read-only.
 
 ## Code and CI findings
 
-- PR #54 remains open and mergeable at its old head `a25565461fe0c1ab51dc806635382555beef0c88`; its last run (#49101552859) failed six regression cases because it was based on old `main`. This branch fixes those cases in source; remote CI has not yet run against these local commits.
-- PR #51 remains open and mergeable. PR #47 overlaps session/refresh work. PR #2 is open but currently reports merge conflicts. PR #52 is a narrower draft hardening proposal and is currently mergeable. PR #9 removes outbound email reports, while PRs #48 and #50 propose permanently disabling Admin archive restore; #50 also includes destructive child cleanup. Those PRs conflict with required email-report functionality, Admin recovery, or the no-data-deletion constraint and must not be merged under the current requirements.
+- PR #54 is open and mergeable. Its code-fix series ends at commit `ee0c43152e2d1b99d7fe221d4c208683fd6c3c00` and comprises three reviewable commits. Run [#49110860955](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49110860955) completed successfully: JavaScript syntax checks and all 34 regression tests passed. The older run #49101552859 failed six cases before these fixes.
+- PR #51 is open and mergeable. PR #47 is a draft overlapping session/refresh work. PR #2 is open and non-mergeable. PR #52 is a narrower draft hardening proposal and is mergeable, but its latest observed validation run [#49089597216](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49089597216) failed the six older refresh/session cases. PR #9 removes outbound email reports and is non-mergeable; PRs #48 and #50 are drafts that propose permanently disabling Admin archive restore; #50 also includes destructive child cleanup. Those PRs conflict with required email-report functionality, Admin recovery, or the no-data-deletion constraint and must not be merged under the current requirements. PR #55 is also an open draft; it has not replaced PR #54.
 - PR #2, [Security: revoke RLS-bypassing table privileges](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/pull/2), has a proposed source migration but is unmerged. Review its grants against the current live catalog and apply only after an encrypted backup and rollback plan are verified.
 
 ## Local verification
 
-- `node --check app.js`, `node --check cloud-sync.js`, `node --check auth.js`, `node --check crm-refresh.js`, and `node --check fcm-config-status.js`: pass.
-- `node --test tests/*.test.js`: 34 passed, 0 failed, including runtime checks for role visibility, archived-lead suppression, preservation of a local edit during refresh, server updates during refresh, status UI, and Android asset packaging.
+- Local `node --check` passed for `app.js`, `cloud-sync.js`, `auth.js`, `notifications.js`, `staff-control.js`, `push-client.js`, `crm-refresh.js`, and `fcm-config-status.js`; the GitHub check ran these same syntax checks.
+- `node --test`: 34 passed, 0 failed, including runtime checks for role visibility, archived-lead suppression, preservation of a local edit during refresh, server updates during refresh, status UI, and Android asset packaging. GitHub PR validation ran the same test glob and passed all 34.
 - `git diff --check`: pass.
 - Local signed Android build, installation, and live Supabase integration tests were not run; production signing credentials and a real test device are not available in this workspace.
 
