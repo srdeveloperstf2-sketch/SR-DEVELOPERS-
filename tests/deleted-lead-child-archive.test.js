@@ -59,7 +59,7 @@ test('background hydration fails closed for orphan child activity', () => {
   assert.ok(backgroundStart >= 0 && backgroundEnd > backgroundStart,
     'background upload implementation must exist');
   const background = cloud.slice(backgroundStart, backgroundEnd);
-  assert.match(background, /\['followups','visits','bookings','callLogs'\]\.includes\(key\)&&\(!parentLeadId\|\|deletedLeadIds\.has\(String\(parentLeadId\)\)\)/,
+  assert.match(background, /if\\(isLeadChild&&\\(!parentLeadId\\|\\|deletedLeadIds\\.has\\(String\\(parentLeadId\\)\\)\\)\\)\\{skippedLocal\\+\\+;continue;\\}/,
     'orphan and tombstoned child rows must never enter background upload');
 });
 
