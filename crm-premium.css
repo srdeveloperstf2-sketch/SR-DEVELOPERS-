@@ -234,3 +234,69 @@ nav button[data-tab].active{background:var(--module,var(--sr-green));border-colo
 .stats article:nth-child(3){border-top:4px solid var(--mod-visits);background:linear-gradient(145deg,#f5f3ff,#fff 80%)}
 .stats article:nth-child(4){border-top:4px solid var(--mod-bookings);background:linear-gradient(145deg,#f0fdf4,#fff 80%)}
 @media(max-width:560px){nav button[data-tab]{padding:9px 11px;font-size:12px}}
+
+
+/* Full-color module surfaces: the complete section and its title get a clear identity */
+.view{
+ padding:12px;
+ border-radius:20px;
+ background:var(--module-tint,#f8fafc);
+ border:1px solid color-mix(in srgb,var(--module-color,#64748b) 22%,white);
+}
+.view>.panel{
+ border:1px solid color-mix(in srgb,var(--module-color,#64748b) 24%,white);
+ border-top:0;
+ border-radius:17px;
+ padding:16px;
+ background:linear-gradient(180deg,#fff 0%,color-mix(in srgb,var(--module-tint,#f8fafc) 68%,white) 100%);
+ box-shadow:0 5px 18px color-mix(in srgb,var(--module-color,#64748b) 9%,transparent);
+}
+.view>.panel h2{
+ display:flex;
+ align-items:center;
+ gap:10px;
+ margin:-16px -16px 16px;
+ padding:15px 17px;
+ border-radius:16px 16px 10px 10px;
+ background:var(--module-color,var(--sr-green));
+ color:#fff;
+ font-size:19px;
+ font-weight:950;
+ letter-spacing:.2px;
+ box-shadow:0 5px 14px color-mix(in srgb,var(--module-color,#64748b) 22%,transparent);
+}
+.view>.panel h2:before{content:none}
+#dashboard{background:#eff6ff}
+#leads{background:#dff8f3}
+#followups{background:#fff0dc}
+#visits{background:#eee8ff}
+#bookings{background:#e4f8e9}
+#inventory{background:#def8fc}
+#payments{background:#fce7f3}
+#partners{background:#ffeddc}
+#attendance{background:#e9edff}
+#team{background:#edf1f5}
+#reports{background:#f4eaff}
+#projects{background:#ddf5ef}
+#sharing{background:#fbe8ff}
+#tools{background:#edf1f5}
+#leads>.panel h2{background:#0d9488}
+#followups>.panel h2{background:#d97706}
+#visits>.panel h2{background:#7c3aed}
+#bookings>.panel h2{background:#16a34a}
+#inventory>.panel h2{background:#0891b2}
+#payments>.panel h2{background:#db2777}
+#partners>.panel h2{background:#ea580c}
+#attendance>.panel h2{background:#4f46e5}
+#team>.panel h2{background:#64748b}
+#reports>.panel h2{background:#9333ea}
+#projects>.panel h2{background:#0f766e}
+#sharing>.panel h2{background:#c026d3}
+#tools>.panel h2{background:#475569}
+#dashboard>.panel h2{background:#2563eb}
+.view>.panel .item{border-radius:13px}
+@media(max-width:560px){
+ .view{padding:8px;border-radius:15px}
+ .view>.panel{padding:12px}
+ .view>.panel h2{margin:-12px -12px 13px;padding:13px 14px;font-size:17px}
+}
