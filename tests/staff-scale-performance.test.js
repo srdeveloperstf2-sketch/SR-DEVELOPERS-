@@ -35,8 +35,9 @@ test('background hydration rebuilds ID indexes after cache visibility filtering'
 });
 
 test('archived lead tombstones suppress stale rows in background hydration', () => {
-  assert.ok(cloud.includes('if(isLeadChild&&(!parentLeadId||deletedLeadIds.has(String(parentLeadId)))){skippedLocal++;continue;}'), 'background upload must reject orphan and tombstoned child rows');
-  assert.match(cloud, /isLeadChild&&\(!parentLeadId\|\|deletedLeadIds\.has\(String\(parentLeadId\)\)\)\)continue/);
+  assert.ok(cloud.includes('if(isLeadChild&&!parentLeadId)continue;'), 'background upload must reject child rows without a parent lead');
+  assert.ok(cloud.includes('if(isLeadChild&&deletedLeadIds.has(String(parentLeadId)))continue;'), 'background upload must reject child rows whose parent is tombstoned');
+  assert.match(cloud, /\['followups','visits','bookings','callLogs'\]\.includes\(key\)&&\(!parentLeadId\|\|deletedLeadIds\.has\(String\(parentLeadId\)\)\)\)continue/);
   assert.match(cloud, /function suppressLeadChildren\(db,leadId\)/);
   assert.match(cloud, /sr-cancel-lead-reminders/);
 });
