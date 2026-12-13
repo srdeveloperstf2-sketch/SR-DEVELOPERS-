@@ -302,6 +302,11 @@
       }
       for(const [key,type] of Object.entries(types))for(const item of (db[key]||[])){
         if(!item?.id)continue;
+        const parentLeadId=item.lead||item.lead_id;
+        const isLeadChild=['followups','visits','bookings','callLogs'].includes(key);
+        // Fail closed for orphan child activity; a valid parent need not be in the first local page.
+        // Known-deleted parents are rejected using the authoritative tombstone set.
+        if(isLeadChild&&(!parentLeadId||deletedLeadIds.has(String(parentLeadId)))){skippedLocal++;continue;}
         // A tombstone is authoritative. Never upload a stale local lead with
         // the same ID, even when it is absent from crm_records.
         if(key==='leads'&&deletedLeadIds.has(item.id)){skippedLocal++;continue;}
