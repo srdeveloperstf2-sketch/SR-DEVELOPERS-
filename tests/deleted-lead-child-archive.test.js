@@ -73,3 +73,19 @@ test('incremental refresh resolves legacy call log visibility from parent lead',
   assert.match(canSee, /const leadId=item\.lead\|\|item\.lead_id/,
     'legacy lead_id must be supported during incremental refresh');
 });
+
+
+test('cloud upsert removes duplicate IDs and fails closed on cross-type collisions', () => {
+  const start = cloud.indexOf('async function persist(db)');
+  const end = cloud.indexOf('const DELETE_QUEUE_KEY=', start);
+  assert.ok(start >= 0 && end > start, 'persist implementation must exist');
+  const persist = cloud.slice(start, end);
+  assert.match(persist, /const uniqueRows=new Map\(\)/,
+    'duplicate IDs must be normalized before the upsert');
+  assert.match(persist, /previous\.record_type!==row\.record_type/,
+    'an ID collision across record types must fail closed');
+  assert.match(persist, /upsert\(uploadRows,\{onConflict:'id'\}\)/,
+    'only unique rows may be sent to Postgres ON CONFLICT');
+  assert.match(persist, /synced:uploadRows\.length/,
+    'reported sync count must match the rows actually uploaded');
+});
