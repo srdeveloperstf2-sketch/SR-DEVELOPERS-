@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { hasSeenTimelinesAiMessage, verifyTimelinesAiWebhookSecret } from "../_shared/timelinesai-webhook-auth.js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,24 +34,8 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "POST required" }, { status: 405, headers: corsHeaders });
 
   const expected = Deno.env.get("WHATSAPP_WEBHOOK_SECRET");
-  const headerSecret = req.headers.get("x-webhook-secret");
-  const legacyQuerySecret = new URL(req.url).searchParams.get("secret");
-  // Transition-safe: prefer header authentication; temporarily accept legacy URL
-  // query only so webhook provider configuration can be migrated without outage.
-  const supplied = headerSecret || legacyQuerySecret;
-  if (!headerSecret && legacyQuerySecret) {
-    console.warn("timelinesai-webhook: legacy query-secret auth used; migrate provider to x-webhook-secret header");
-  }
-  const expectedBytes = expected ? await crypto.subtle.digest("SHA-256", new TextEncoder().encode(expected)) : null;
-  const suppliedBytes = supplied ? await crypto.subtle.digest("SHA-256", new TextEncoder().encode(supplied)) : null;
-  let secretMatches = !!expectedBytes && !!suppliedBytes;
-  if (secretMatches) {
-    const a = new Uint8Array(expectedBytes!); const b = new Uint8Array(suppliedBytes!);
-    let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-    secretMatches = diff === 0;
-  }
-  if (!secretMatches) {
-    console.warn("timelinesai-webhook: rejected request (header secret mismatch)");
+  if (!await verifyTimelinesAiWebhookSecret(req, expected)) {
+    console.warn("timelinesai-webhook: rejected request");
     return new Response("Not found", { status: 404, headers: corsHeaders });
   }
 
@@ -125,7 +110,7 @@ Deno.serve(async (req: Request) => {
     if (existing) {
       const payload = { ...obj(existing.payload) };
       const history = Array.isArray(payload.whatsappMessages) ? payload.whatsappMessages as Array<Obj> : [];
-      if (history.some(item => String(item.uid || "") === messageUid)) {
+      if (hasSeenTimelinesAiMessage(history, messageUid)) {
         console.log("timelinesai-webhook: duplicate message", JSON.stringify({ leadId: existing.id }));
         return Response.json({ ok: true, duplicate: true, lead_id: existing.id }, { headers: corsHeaders });
       }

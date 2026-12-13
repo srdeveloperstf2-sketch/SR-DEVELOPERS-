@@ -107,14 +107,14 @@ All database checks below were read-only catalog/aggregate queries against the a
 ### Notifications and webhook
 
 - The live Edge inventory does not contain `register-push-device` or `deliver-crm-push`; the public schema has no push-token or push-job tables. Repository code and tests exist, but production FCM token registration, delivery, retry, and device behavior are not deployed or tested. Firebase secrets/configuration were not inspected or changed.
-- `timelinesai-webhook` is active at version 9 with platform JWT verification disabled and shared-secret handling in function code. Its tracked source still accepts a legacy query-string secret as well as the header; query secrets can enter URL logs. Deduplication is stored in a lead JSON history and is not atomic across concurrent retries. No authorized provider test event, retry, or duplicate-delivery round trip was run.
+- `timelinesai-webhook` is active at version 9 with platform JWT verification disabled. A separate source-only branch now requires the `x-webhook-secret` header and has local tests rejecting query-string-only and mismatched-header requests; the live v9 function remains unchanged until the provider is configured and an approved deployment occurs. Sequential duplicate UID detection is unit-tested, but deduplication remains in lead JSON and is not atomic across concurrent retries. No authorized provider test event, retry, or duplicate-delivery round trip was run.
 
 ### Current blockers and next actions
 
 1. Company owner configures `SUPABASE_DB_URL` and backup encryption passphrase through the repository’s protected Actions secret settings; run the encrypted backup, verify its checksum/decryption, and complete a restore drill in a non-production project.
 2. After the restore drill, complete independent review of PR #52, preserve DML/RLS and the Admin restore function, then obtain explicit owner approval before applying its narrow ACL migration. Enable leaked-password protection in Supabase Auth. Do not combine it with PR #2’s broader grant/function/default changes.
 3. Owner provisions isolated Admin/Manager/Team Leader/Sales Executive test accounts and an isolated load-test project; define Branch Head/Super Admin semantics before adding those roles.
-4. Owner aligns deployed Edge Functions with tracked source, disables the live bulk-reset endpoint through the reviewed manual deployment, migrates TimelinesAI to header-only authentication, and supplies an authorized test event.
+4. Owner aligns deployed Edge Functions with tracked source, disables the live bulk-reset endpoint through the reviewed manual deployment, configures TimelinesAI to send the `x-webhook-secret` header before the source fix is deployed, and supplies an authorized test event. A database-level atomic idempotency design and provider retry round trip remain to be reviewed/tested.
 5. Owner supplies company Firebase configuration through protected secrets, deploys the reviewed FCM schema/functions only after backup approval, and provides an Android device for push acceptance tests.
 6. Replace full-history startup hydration with server-side scoped pagination/search; then measure login, dashboard, assignment, search, follow-up latency and concurrent load before claiming a 300-employee target.
 
