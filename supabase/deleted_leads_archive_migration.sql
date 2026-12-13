@@ -31,7 +31,7 @@ create table if not exists public.crm_record_tombstones (
 );
 create index if not exists crm_record_tombstones_type_idx
   on public.crm_record_tombstones(record_type, deleted_at desc);
-do $
+do $$
 begin
   if exists (select 1 from pg_publication where pubname='supabase_realtime')
      and not exists (select 1 from pg_publication_tables
@@ -39,13 +39,13 @@ begin
     execute 'alter publication supabase_realtime add table public.crm_record_tombstones';
   end if;
 end;
-$;
+$$;
 alter table public.crm_record_tombstones enable row level security;
 drop policy if exists crm_record_tombstones_active_read on public.crm_record_tombstones;
 create policy crm_record_tombstones_active_read on public.crm_record_tombstones
   for select to authenticated using (public.current_role() is not null);
 revoke all on public.crm_record_tombstones from anon, authenticated;
-grant select (record_id, record_type) on public.crm_record_tombstones to authenticated;
+grant select (record_id, record_type, deleted_at) on public.crm_record_tombstones to authenticated;
 
 -- Even an already-open/stale device cannot upsert a lead after it was archived.
 create or replace function public.prevent_crm_record_tombstone_resurrection()
@@ -64,6 +64,8 @@ drop trigger if exists crm_records_prevent_tombstone_resurrection on public.crm_
 create trigger crm_records_prevent_tombstone_resurrection
 before insert or update on public.crm_records
 for each row execute function public.prevent_crm_record_tombstone_resurrection();
+-- Trigger-only function: prevent direct RPC execution by API roles.
+revoke execute on function public.prevent_crm_record_tombstone_resurrection() from public, anon, authenticated;
 
 create or replace function public.archive_crm_record(p_record_id uuid, p_record_type text)
 returns uuid language plpgsql security definer
@@ -96,33 +98,10 @@ begin
 end;
 $$;
 
-create or replace function public.restore_crm_record(p_archive_id uuid)
-returns uuid language plpgsql security definer
-set search_path = pg_catalog, public
-as $$
-declare
-  v_arch public.crm_deleted_records%rowtype;
-begin
-  if auth.uid() is null or public.current_role() is null or not public.is_admin() then
-    raise exception 'Admin access required';
-  end if;
-  select * into v_arch from public.crm_deleted_records
-  where archive_id = p_archive_id for update;
-  if not found then raise exception 'Archived record not found'; end if;
-  delete from public.crm_record_tombstones where record_id=v_arch.record_id;
-  insert into public.crm_records (id, record_type, payload, owner_id, created_by, updated_at)
-  values (v_arch.record_id, v_arch.record_type, v_arch.payload, v_arch.owner_id, v_arch.created_by, now())
-  on conflict (id) do nothing;
-  if not found then raise exception 'A record with this ID already exists; restore cancelled'; end if;
-  delete from public.crm_deleted_records where archive_id = p_archive_id;
-  return v_arch.record_id;
-end;
-$$;
-
-revoke all on function public.archive_crm_record(uuid, text) from public, anon;
-revoke all on function public.restore_crm_record(uuid) from public, anon;
+-- This privileged operation is callable only by authenticated staff; the function body
+-- independently enforces active profile and record/team ownership.
+revoke execute on function public.archive_crm_record(uuid, text) from public, anon;
 grant execute on function public.archive_crm_record(uuid, text) to authenticated;
-grant execute on function public.restore_crm_record(uuid) to authenticated;
 
 -- These three malformed records were permanently removed, not put in the restorable archive.
 insert into public.crm_record_tombstones(record_id,record_type,deleted_by)
