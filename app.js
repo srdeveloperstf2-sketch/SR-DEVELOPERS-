@@ -1,4 +1,5 @@
-const COMPANY_PROJECTS=window.SR_COMPANY_PROJECTS||[];\nconst PROJECTS=COMPANY_PROJECTS.length?COMPANY_PROJECTS.map(p=>p.name):['Hilalpur Township','Mandawar Society','S.R. City (Tappal)','Ayodhya Project','Banchari Project','Sondh Project','Aurangabad (Delivered)','Galaxy 1 (IMT Sohna)'];
+const COMPANY_PROJECTS=window.SR_COMPANY_PROJECTS||[];
+const PROJECTS=COMPANY_PROJECTS.length?COMPANY_PROJECTS.map(p=>p.name):['Hilalpur Township','Mandawar Society','S.R. City (Tappal)','Ayodhya Project','Banchari Project','Sondh Project','Aurangabad (Delivered)','Galaxy 1 (IMT Sohna)'];
 const K='srcrm_v11';
 let db;
 try { db=JSON.parse(localStorage.getItem(K)||'{}'); } catch (_) { db={}; }
