@@ -51,11 +51,11 @@
         const item=raw;
         // Tombstones are authoritative across every sync path, not only background migration.
         if(key==='leads'&&deletedLeadIds.has(item.id))continue;
-        const parentLeadId=item.lead||item.lead_id;
+        const parentLeadId=item.lead??item.lead_id??item.leadId??item.client_id;
         const isLeadChild=['followups','visits','bookings','callLogs'].includes(key);
         if(isLeadChild&&!parentLeadId)continue;
         if(isLeadChild&&deletedLeadIds.has(String(parentLeadId)))continue;
-        if(['followups','visits','bookings'].includes(key)&&deletedLeadIds.has(item.lead))continue;
+        if(['followups','visits','bookings'].includes(key)&&deletedLeadIds.has(String(parentLeadId)))continue;
         const ownerId=ownerFor(key,item,db);
         // Never try to upload another employee's locally cached records.
         // Supabase RLS allows only the signed-in user, Admin, or visible team owners.
@@ -215,7 +215,7 @@
     const restored=[];
     const visibleOwner=(key,item)=>{
       if(key==='leads'&&deletedLeadIds.has(item.id))return false;
-      if(['followups','visits','bookings','callLogs'].includes(key)&&deletedLeadIds.has(item.lead||item.lead_id))return false;
+      if(['followups','visits','bookings','callLogs'].includes(key)&&deletedLeadIds.has(String(item.lead??item.lead_id??item.leadId??item.client_id??'')))return false;
       if(isAdmin())return true;
       if(item.created_by===user.id||item.createdById===user.id)return true;
       const byNameLocal=name=>profileByName.get(String(name||'').trim().toLowerCase());
@@ -439,7 +439,7 @@
       deletedLeadIds=refreshedTombstones;
       const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
       const isSuppressed=(key,item)=>(key==='leads'&&deletedLeadIds.has(item.id))||
-        (['followups','visits','bookings','callLogs'].includes(key)&&deletedLeadIds.has(item.lead||item.lead_id));
+        (['followups','visits','bookings','callLogs'].includes(key)&&deletedLeadIds.has(String(item.lead??item.lead_id??item.leadId??item.client_id??'')));
       const canSee=(key,item)=>{
         if(isSuppressed(key,item))return false;
         if(isAdmin())return true;
