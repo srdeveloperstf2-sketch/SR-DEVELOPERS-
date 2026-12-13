@@ -28,7 +28,7 @@ Reviewed: 13 December 2026. This addendum supersedes any older status or test co
 
 ## Live Supabase security and backup
 
-- Project `amzqgvyslzvhcilawunc` is `ACTIVE_HEALTHY`, PostgreSQL 17.11. All 20 public tables have RLS enabled.
+- Project `amzqgvyslzvhcilawunc` is `ACTIVE_HEALTHY`, PostgreSQL 17.11. All 20 public tables have RLS enabled. `TRUNCATE` is a table-level privilege outside row-policy checks ([PostgreSQL 17 privilege documentation](https://www.postgresql.org/docs/17/ddl-priv.html)).
 - Fresh read-only ACL review found `TRUNCATE`, `MAINTAIN`, `TRIGGER`, and `REFERENCES` directly granted to both `anon` and `authenticated` on these 17 tables: `admin_notifications`, `attendance`, `bookings`, `call_logs`, `channel_partners`, `crm_records`, `followups`, `leads`, `leave_requests`, `partner_commissions`, `partner_leads`, `profiles`, `projects`, `site_visits`, `staff_signup_requests`, `targets`, and `team_messages`. The same four ACL entries per role are present on `employee_activity_summary`: **144 object ACL entries** total; grantor is the object owner `postgres`; none has grant option. Three other public tables have no such direct grants: `crm_deleted_records`, `crm_record_tombstones`, and `employee_login_rate_limits`.
 - Public-schema future-table defaults contain **16** corresponding non-DML entries across creators `postgres` and `supabase_admin`, for `anon` and `authenticated`.
 - `employee_activity_summary` is a `security_invoker=true` view owned by `postgres`. `anon` has no SELECT; `authenticated` does. Both API roles have the four flagged ACL entries. The proposed migration preserves the SELECT grant and view definition.
