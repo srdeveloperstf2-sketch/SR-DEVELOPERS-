@@ -50,12 +50,27 @@
       }
     }
     if(!rows.length)return;
+    // Postgres rejects one ON CONFLICT statement when the same target ID
+    // appears more than once (SQLSTATE 21000). Keep the last local snapshot
+    // for duplicate IDs of the same record type, but fail closed on an ID
+    // collision across different CRM record types.
+    const uniqueRows=new Map();
+    for(const row of rows){
+      const previous=uniqueRows.get(row.id);
+      if(previous&&previous.record_type!==row.record_type){
+        const message='CRM sync blocked: duplicate record ID is used by multiple record types ('+row.id+').';
+        window.dispatchEvent(new CustomEvent('sr-cloud-error',{detail:message}));
+        throw new Error(message);
+      }
+      uniqueRows.set(row.id,row);
+    }
+    const uploadRows=[...uniqueRows.values()];
     // Keep the queue usable after a failed write, but never report a failed
     // cloud write as a successful sync to the caller.
     const task=queue.catch(()=>{}).then(async()=>{
-      const {error}=await client.from('crm_records').upsert(rows,{onConflict:'id'});
+      const {error}=await client.from('crm_records').upsert(uploadRows,{onConflict:'id'});
       if(error)throw error;
-      return {synced:rows.length};
+      return {synced:uploadRows.length};
     });
     queue=task;
     try {
