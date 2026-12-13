@@ -12,7 +12,7 @@ This audit made no production database changes, deployments, account changes, or
 
 ## Code and CI findings
 
-- PR #51 is open at `feature/official-company-project-directory`. Its latest validation run (#80) passed JavaScript syntax checks and failed only at “Run CRM regression tests.” The run is [49079005286](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49079005286).
+- PR #51 is open at `feature/official-company-project-directory`. Before repair, validation run #80 passed JavaScript syntax checks and failed only at “Run CRM regression tests” ([run #80](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49079005286)). After this follow-up, validation run #83 passed syntax checks and all 31 regression tests ([run #83](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49085228269)).
 - The affected CRM code paths are in `app.js`, `auth.js`, `cloud-sync.js`, and `index.html`. Changes in this branch address the six reported cases: staff refresh, visibility/tombstones, in-flight local edits, refresh status/retry, transient cloud failure, and identifier-only remembered login.
 - The existing open PR #47 already covers overlapping session and refresh work. Coordinate its review with the fix PR so the same behavior is not merged twice.
 - PR #2, [Security: revoke RLS-bypassing table privileges](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/pull/2), has a proposed source migration but is unmerged. Review its grants against the current live catalog and apply only after an encrypted backup and rollback plan are verified.
