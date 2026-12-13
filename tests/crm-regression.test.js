@@ -199,6 +199,17 @@ test('signed Android release is manual, versioned, signed and uploads APK plus A
   assert.match(signedWorkflow, /actions\/upload-artifact@v4/);
   assert.match(signedWorkflow, /app-release\.apk/);
   assert.match(signedWorkflow, /app-release\.aab/);
+  assert.match(signedWorkflow, /crm-refresh\.css crm-refresh\.js fcm-config-status\.js/);
+  assert.match(signedWorkflow, /window\.SR_FCM_CONFIGURED=true/);
+  assert.match(signedWorkflow, /GOOGLE_SERVICES_JSON_BASE64/);
+});
+
+test('Android packages include the new refresh UI assets and safe default FCM status', () => {
+  assert.match(workflow, /crm-refresh\.css crm-refresh\.js fcm-config-status\.js/);
+  assert.match(workflow, /window\.SR_FCM_CONFIGURED=false/);
+  assert.match(read('sw.js'), /crm-refresh\.js/);
+  assert.match(read('sw.js'), /crm-refresh\.css/);
+  assert.match(read('fcm-config-status.js'), /window\.SR_FCM_CONFIGURED\s*=\s*false/);
 });
 
 test('Android release configuration rejects unsafe version codes and pins reviewed identity', () => {
@@ -293,7 +304,7 @@ test('auth emits readiness once and native app skips service-worker registration
   const html = read('index.html');
   assert.equal((authCode.match(/sr-auth-ready/g)||[]).length, 2); // one in showApp; one comment only
   assert.match(html, /!window\.Capacitor\?\.isNativePlatform\?\./);
-  assert.match(read('sw.js'), /sr-crm-v48/);
+  assert.match(read('sw.js'), /sr-crm-v49/);
 });
 
 test('security-definer privilege hardening migration restricts public RPC and preserves authenticated helpers', () => {

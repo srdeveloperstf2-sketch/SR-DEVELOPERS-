@@ -523,7 +523,7 @@
       for(const [recordId,change] of tombstoneEventChanges)
         if(change.sequence<=tombstoneEventSequence)tombstoneEventChanges.delete(recordId);
       window.srRender?.();
-      window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:{updated,removed}}));
+      window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:{updated,removed,syncedAt:new Date().toISOString()}}));
       return {updated,removed};
     })();
     try{return await refreshInFlight;}finally{refreshInFlight=null;}
