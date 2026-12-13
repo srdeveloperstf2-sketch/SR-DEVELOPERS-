@@ -338,7 +338,7 @@
               // hydration path, including pages loaded after the login screen opens.
               if(key==='leads'&&deletedLeadIds.has(row.id))continue;
               const parentLeadId=payload.lead||payload.lead_id;
-              if(['followups','visits','bookings','callLogs'].includes(key)&&parentLeadId&&deletedLeadIds.has(String(parentLeadId)))continue;
+              if(['followups','visits','bookings','callLogs'].includes(key)&&(!parentLeadId||deletedLeadIds.has(String(parentLeadId))))continue;
               if(!visibleOwner(key,payload)){
                 const stash=db._restrictedCache||(db._restrictedCache=[]);
                 if(!stash.some(x=>x.key===key&&x.item?.id===row.id))stash.push({key,item:payload});
@@ -415,7 +415,7 @@
         if(isAdmin())return true;
         if(item.created_by===user.id||item.createdById===user.id)return true;
         let owner=item.owner_id||item.ownerId||byName(item.assigned);
-        if(!owner&&['followups','visits','bookings'].includes(key)){
+        if(!owner&&['followups','visits','bookings','callLogs'].includes(key)){
           const leadId=item.lead||item.lead_id;
           const lead=(db.leads||[]).find(x=>x.id===leadId);
           owner=lead?.owner_id||lead?.ownerId||byName(lead?.assigned)||lead?.created_by;
@@ -446,7 +446,7 @@
           }
           if(key==='leads'&&deletedLeadIds.has(row.id))continue;
           const parentLeadId=payload.lead||payload.lead_id;
-          if(['followups','visits','bookings','callLogs'].includes(key)&&parentLeadId&&deletedLeadIds.has(String(parentLeadId)))continue;
+          if(['followups','visits','bookings','callLogs'].includes(key)&&(!parentLeadId||deletedLeadIds.has(String(parentLeadId))))continue;
           db[key]=db[key]||[];
           const idx=indexes[key].get(row.id);
           if(idx!==undefined){db[key][idx]=payload;updated++;}
