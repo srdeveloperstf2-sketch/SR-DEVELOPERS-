@@ -23,20 +23,21 @@ header{
 .brand div b{font-size:14px;letter-spacing:.6px}
 .brand small{font-size:9px;letter-spacing:1.7px}
 .session-tools{gap:9px}
-#appRefresh{
+#crmRefresh{
  display:inline-flex;align-items:center;justify-content:center;gap:7px;
  min-height:36px;padding:8px 12px;border:1px solid rgba(255,255,255,.28);
  border-radius:10px;background:rgba(255,255,255,.13);color:#fff;
  box-shadow:none;font-weight:750;
 }
-#appRefresh:hover{background:rgba(255,255,255,.22)}
-#appRefresh[disabled]{opacity:.65;cursor:wait}
-#syncStatus{
+#crmRefresh:hover{background:rgba(255,255,255,.22)}
+#crmRefresh[disabled]{opacity:.65;cursor:wait}
+#crmConnectionStatus,#crmLastSynced{
  display:inline-flex;align-items:center;gap:6px;color:#e6f4ea;
  font-size:10px;font-weight:700;white-space:nowrap;
 }
-#syncStatus:before{content:"";width:7px;height:7px;border-radius:50%;background:#79d59b}
-#syncStatus.offline:before{background:#e6ad62}
+#crmConnectionStatus:before{content:"";width:7px;height:7px;border-radius:50%;background:#79d59b}
+#crmConnectionStatus[data-state="offline"]:before{background:#e6ad62}
+#crmRefreshStatus{color:#e6f4ea;max-width:220px}
 main{max-width:1180px;padding:clamp(13px,2.5vw,26px)}
 .welcome{
  position:relative;overflow:hidden;margin:4px 0 16px;padding:23px clamp(17px,3vw,30px);
@@ -129,8 +130,9 @@ footer{padding:28px 16px;color:#75847a}
  .brand-logo{width:92px;height:40px}
  .brand div b{font-size:11px}
  .brand small{font-size:8px}
- #syncStatus{display:none}
- #appRefresh{padding:8px 9px;font-size:11px}
+ #crmLastSynced{display:none}
+ #crmRefresh{padding:8px 9px;font-size:11px}
+ #crmRefreshStatus{display:none}
  nav{top:60px}
  .welcome{border-radius:17px}
  .panel{border-radius:14px}

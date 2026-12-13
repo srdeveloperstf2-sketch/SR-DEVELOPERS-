@@ -366,7 +366,7 @@
       },0);
     }
     window.srRender?.();
-    window.dispatchEvent(new CustomEvent('sr-cloud-ready',{detail:{count:loadedCount,uploaded:0,skippedLocal:0,role:profile.role}}));
+    window.dispatchEvent(new CustomEvent('sr-cloud-ready',{detail:{count:loadedCount,uploaded:0,skippedLocal:0,role:profile.role,userId:user.id,syncedAt:new Date().toISOString()}}));
     return {loaded:loadedCount,uploaded:0,skippedLocal:0,backgroundLoading:hasMorePages};
   }
   async function refreshFromCloud(){
@@ -523,7 +523,7 @@
       for(const [recordId,change] of tombstoneEventChanges)
         if(change.sequence<=tombstoneEventSequence)tombstoneEventChanges.delete(recordId);
       window.srRender?.();
-      window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:{updated,removed}}));
+      window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:{updated,removed,syncedAt:new Date().toISOString()}}));
       return {updated,removed};
     })();
     try{return await refreshInFlight;}finally{refreshInFlight=null;}

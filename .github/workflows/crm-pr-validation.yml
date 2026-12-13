@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'crm-premium.css'
+      - 'crm-refresh.js'
+      - 'fcm-config-status.js'
+      - 'sw.js'
       - 'app.js'
       - 'cloud-sync.js'
       - 'auth.js'
@@ -33,5 +37,7 @@ jobs:
           node --check notifications.js
           node --check staff-control.js
           node --check push-client.js
+          node --check crm-refresh.js
+          node --check fcm-config-status.js
       - name: Run CRM regression tests
         run: node --test tests/*.test.js
