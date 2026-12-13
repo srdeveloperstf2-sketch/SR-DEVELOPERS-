@@ -300,3 +300,17 @@ nav button[data-tab].active{background:var(--module,var(--sr-green));border-colo
  .view>.panel{padding:12px}
  .view>.panel h2{margin:-12px -12px 13px;padding:13px 14px;font-size:17px}
 }
+
+/* Official S.R. Developers identity: consistent logo on login and authenticated app */
+.portal-brand{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:4px 0 12px}
+.portal-brand img{display:block;width:min(100%,310px);height:auto;max-height:none;object-fit:contain}
+.portal-brand>div{display:grid;justify-items:center;gap:2px}
+.portal-brand span{color:#087b43;letter-spacing:2.4px}
+.portal-brand h1{color:#ed1c2e;font-size:clamp(21px,5vw,28px);letter-spacing:.4px}
+.portal-brand small{color:#087b43;font-size:11px;letter-spacing:1.8px}
+.brand-logo{display:flex;align-items:center;justify-content:center;width:112px!important;height:48px!important;padding:2px 5px;background:#fff!important;overflow:hidden}
+.brand-logo img{display:block;width:100%;height:100%;object-fit:contain}
+@media(max-width:560px){
+ .portal-brand img{width:min(100%,270px)}
+ .brand-logo{width:88px!important;height:40px!important}
+}
