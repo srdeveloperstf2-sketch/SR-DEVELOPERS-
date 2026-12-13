@@ -32,7 +32,7 @@ window.SR_COMPANY_PROJECTS = [
     secondarySource:"https://srdgreencity.com/propertyDetails.aspx?ID=2"
   },
   {
-    name:"Palwal–Aurangabad", aliases:["PALWAL- AURANGABAD","Aurangabad"], location:"Aurangabad, Palwal district, Haryana",
+    name:"Aurangabad (Delivered)", aliases:["PALWAL- AURANGABAD","Palwal–Aurangabad","Aurangabad"], location:"Aurangabad, Palwal district, Haryana",
     description:"Company website project page lists connectivity references and gated-community infrastructure. CRM internal note: marked delivered; availability must be confirmed by Admin before offering plots.",
     status:"Delivered — verify current inventory with Admin",
     features:["Gated project","5 ft boundary walls","Black-top roads","Electricity facilities","Water facilities","Street lights","Gated entry","24×7 security","Boundary wall"],
@@ -41,7 +41,7 @@ window.SR_COMPANY_PROJECTS = [
     secondarySource:"https://srdgreencity.com/propertyDetails.aspx?ID=3"
   },
   {
-    name:"Palwal Banchari", aliases:["PALWAL BANCHARI","Banchari Project","Banchari"], location:"Banchari, Palwal district, Haryana",
+    name:"Banchari Project", aliases:["PALWAL BANCHARI","Palwal Banchari","Banchari"], location:"Banchari, Palwal district, Haryana",
     description:"The company website describes Banchari as a developing Palwal-district location near Delhi–Agra NH-19, with strategic connectivity and affordable property options.",
     features:["Gated project","5 ft boundary walls","Black-top roads","Electricity facilities","Water facilities","Street lights","Gated entry","24-hour security","Boundary wall"],
     nearby:["Palwal Railway Station","Palwal Bus Stand"],
@@ -56,14 +56,14 @@ window.SR_COMPANY_PROJECTS = [
     source:"https://srdgreencity.com/propertyDetails.aspx?ID=5", sourceLabel:"S.R. Green City project page"
   },
   {
-    name:"Jewar–Tappal (S.R. City)", aliases:["Jewar","Jewar Tappal","S.R. City (Tappal)"], location:"Tappal, Uttar Pradesh",
+    name:"S.R. City (Tappal)", aliases:["Jewar","Jewar Tappal","Jewar–Tappal"], location:"Tappal, Uttar Pradesh",
     description:"The company website lists Jewar Tappal as a project. The S.R. Developer Jewar page discusses the Jewar/Noida International Airport region and nearby infrastructure; confirm exact project-to-landmark distances before marketing.",
     nearby:["Yamuna Expressway — approximately 8 km (website claim)","Noida International Airport — approximately 7 km (website claim)","Jewar Main Market / OCP Mall","Government Inter College, Jewar — approximately 1 km (website claim)"],
     source:"https://www.srdeveloper.co.in/jewar.php", sourceLabel:"S.R. Developer Jewar page",
     secondarySource:"https://srdgreencity.com/propertyDetails.aspx?ID=6"
   },
   {
-    name:"Sondh", aliases:["Sondh Project","Sondh"], location:"Sondh, Palwal district, Haryana",
+    name:"Sondh Project", aliases:["Sondh"], location:"Sondh, Palwal district, Haryana",
     description:"The company website describes Sondh as a developing village with access to transport routes and potential for residential, agricultural and investment-focused real estate.",
     nearby:["Palwal City — 24 km","Faridabad — 26 km","Gurugram — 28 km","New Delhi — 50 km","D.P.S. School — 50 m","Apeejay College — 3 km","IITM College — 3 km","Advance Group — 50 m","MVN University — 1 km","WIT College — 1.5 km","GD Goenka College — 7 km","Industrial Area — 4 km"],
     source:"https://www.srdeveloper.co.in/sondh.php", sourceLabel:"S.R. Developer Sondh page"
