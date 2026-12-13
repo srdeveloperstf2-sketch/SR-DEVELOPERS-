@@ -61,7 +61,7 @@ test('cloud sync cache quota failures do not abort initialization', async () => 
 });
 
 test('cloud persistence suppresses child activity for tombstoned parent leads', () => {
-  assert.match(cloud, /\['followups','visits','bookings','callLogs'\]\.includes\(key\)&&parentLeadId&&deletedLeadIds\.has\(String\(parentLeadId\)\)/);
+  assert.match(cloud, /isLeadChild&&\(!parentLeadId\|\|deletedLeadIds\.has\(String\(parentLeadId\)\)\)/);
   assert.match(cloud, /const parentLeadId=item\.lead\|\|item\.lead_id/);
 });
 
