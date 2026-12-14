@@ -200,7 +200,7 @@ jobs:
           import re,sys
           def digest(path):
               text=open(path,encoding='utf-8').read()
-              match=re.search(r'(?im)^.*SHA-256(?: digest)?:\s*([0-9a-f:]{32,})\s*        uses: actions/upload-artifact@v4
+              match=re.search(r'(?im)^.*SHA-?256(?: digest)?:\s*([0-9a-f:]{32,})\s*        uses: actions/upload-artifact@v4
         with:
           name: SR-Developers-CRM-Android-signed-release
           path: |
