@@ -252,7 +252,7 @@
           const recordId=event?.new?.record_id||event?.old?.record_id;
           if(!recordId)return;
           db.leads=(db.leads||[]).filter(item=>item.id!==recordId);
-          for(const key of ['followups','visits','bookings','callLogs'])db[key]=(db[key]||[]).filter(item=>item.lead!==recordId);
+          for(const key of CHILD_KEYS)db[key]=(db[key]||[]).filter(item=>leadIdOf(item)!==recordId);
           safeCacheSave(db);
           window.srRender?.();
           window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{recordId}}));
