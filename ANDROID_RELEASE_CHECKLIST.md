@@ -10,7 +10,6 @@ This checklist is for the first Google Play release. Keep the app's upload key p
 - These CI results confirm the Firebase configuration was available and validated during that run; they do not guarantee future secret availability or replace owner-side Firebase Console review.
 - The unsigned AAB is for build verification only. It is not eligible for Play Console upload.
 - GitHub Actions logs emit a Node.js 20 deprecation warning for the current `@v4` actions; it did not fail either run and is a maintenance item, not a release pass/fail gate.
-- The unsigned AAB is for build verification only. It is not eligible for Play Console upload.
 
 ## Laptop-only: create a new upload key
 
