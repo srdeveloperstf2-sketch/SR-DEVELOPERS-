@@ -228,5 +228,6 @@ jobs:
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/bundle/release/app-release.aab
             android-release-sha256.txt
+            android-release-metadata.txt
           if-no-files-found: error
           retention-days: 30
