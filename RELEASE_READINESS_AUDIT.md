@@ -119,3 +119,15 @@ All database checks below were read-only catalog/aggregate queries against the a
 6. Replace full-history startup hydration with server-side scoped pagination/search; then measure login, dashboard, assignment, search, follow-up latency and concurrent load before claiming a 300-employee target.
 
 No production deployment, migration, permission change, data deletion, device test, or Google Play submission was performed.
+
+## Read-only archived-child RLS review — 14 December 2026
+
+- A read-only production catalog query confirmed the current permissive `crm_records_read_scope` has no tombstone predicate. Current child-row access still follows owner/creator/team scope, so an authorized non-admin can read activity linked to an archived lead directly through the table API. The Admin-only archive-payload policy and active-staff tombstone policy are present.
+- Draft PR #60 adds only restrictive policies and a SECURITY INVOKER helper. It preserves existing permissive role scope, leaves child rows and Admin archive/restore untouched, prevents direct hard deletion of lead rows, and adds active-profile checks. A companion rollback removes only the added policies/helper.
+- Static regression coverage was added. This is not a database execution or role-acceptance test. No production schema, RLS policy, grant, or CRM row was modified.
+- Apply only after an encrypted backup and non-production restore drill, independent review, and explicit owner approval. Then test all roles and Admin restore with isolated accounts. The separate excess TRUNCATE grants remain a distinct security blocker covered by PR #52.
+
+## Read-only RLS evidence — 14 December 2026
+
+- `public.crm_records`, `public.crm_record_tombstones`, and `public.crm_deleted_records` all have RLS enabled and `FORCE ROW LEVEL SECURITY` disabled; all three are owned by `postgres`. This supports the current owner-run archive RPC assumption; the draft migration aborts if that assumption changes.
+- The only observed `crm_records` SELECT policy was permissive and did not filter tombstoned parents. No destructive proof or production write was performed.
