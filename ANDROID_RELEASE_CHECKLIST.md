@@ -66,3 +66,38 @@ The Firebase secret `GOOGLE_SERVICES_JSON_BASE64` is already present and passed 
 - Do not share passwords or JKS files in chat, email, WhatsApp, or the repository.
 - Do not treat an unsigned AAB as a release candidate.
 - Do not claim 300-user capacity without a separate load test.
+
+
+## Play Console — Internal testing handoff
+
+Use this track for the first controlled distribution after a **signed** AAB is available.
+
+1. In Play Console, select the verified app, then open **Test and release → Testing → Internal testing**.
+2. Create or select the internal-testing track. Google currently permits up to 100 internal testers per app.
+3. On the Testers tab, create/select an email list and add only confirmed tester Google Account or Google Workspace addresses. A CSV upload replaces the addresses in that list; review it before saving.
+4. Add a feedback email address or URL that the release owner has verified and monitors. Do not use an unmonitored or invented address.
+5. Create the release and upload only the signed AAB produced by the signed workflow. Review Play Console validation messages before saving or rolling out.
+6. Share the opt-in link with the selected testers. Each tester must open the link and opt in with an eligible Google account before installing from Google Play. Allow for propagation time after first publication.
+7. Record the tested version/build, device model and Android version, test date, outcome, and reproducible issue details. Keep internal-test feedback separate from production-readiness claims.
+
+Official guidance: https://support.google.com/googleplay/android-developer/answer/9845334
+
+## Account-specific production testing gate
+
+Internal testing is not the same as the closed-testing requirement for production access. First verify the developer account type and creation date in Play Console. If it is a **personal** developer account created after 13 November 2023, Google currently requires a closed test with at least 12 testers continuously opted in for at least 14 days before applying for production access. Do not assume this applies until the account details are confirmed.
+
+Official guidance: https://support.google.com/googleplay/android-developer/answer/14151465
+
+## Privacy, Data safety, and reviewer-readiness evidence
+
+Do not complete declarations from assumptions or from the internal-test exemption. Before any public release, have the owner/developer verify the actual release build and document:
+
+- Merged Android manifest permissions and the purpose of each permission.
+- Data collected or transmitted by the app and its included SDKs, including Firebase/FCM and any analytics/crash tools actually present.
+- Whether data is shared with third parties, and the purpose of each transfer.
+- Data handling, security in transit/at rest where applicable, retention, and deletion practices, supported by implementation and provider documentation.
+- Whether users can create accounts and, if so, the applicable account/data deletion process and required Play Console disclosures.
+- A working reviewer access path and test credentials, if the app requires sign-in. Share credentials only through Play Console's designated access-instructions field, never in source control or public notes.
+- Accurate privacy-policy URL, store listing, screenshots, app access instructions, and content declarations, each checked against the actual submitted build.
+
+Internal-testing policy treatment can differ from production requirements. Do not treat an internal-testing exemption from the Data safety section as permission to submit inaccurate or incomplete public-release declarations.
