@@ -5,6 +5,25 @@ try { db=JSON.parse(localStorage.getItem(K)||'{}'); } catch (_) { db={}; }
 if(!db || typeof db!=='object' || Array.isArray(db)) db={};
 ['leads','followups','visits','bookings','staff','messages','attendance','callLogs','inventory','payments','partners','partnerPayouts','resources'].forEach(k=>{if(!Array.isArray(db[k]))db[k]=[];});
 let leadRenderLimit=100;window.srLoadMoreLeads=()=>{leadRenderLimit+=100;render()};const $=id=>document.getElementById(id);const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(err){console.warn('Local CRM cache is full; cloud sync will be used:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'))}if(window.srCloudReady&&window.srCloudPersist){Promise.resolve(window.srCloudPersist(db)).catch(err=>{console.error('CRM cloud save failed:',err);window.dispatchEvent(new CustomEvent('sr-cloud-save-failed',{detail:err?.message||String(err)}))})}};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const optProjects=()=>PROJECTS.map(p=>'<option>'+esc(p)+'</option>').join('');['lProject','vProject','bProject','iProject','cpProject'].forEach(id=>$(id).innerHTML=optProjects());
+window.srCreateSafeBackupSnapshot=function(source,cloudReady,archivedLeadIds){
+ if(cloudReady!==true)throw new Error('Cloud Sync पूरा होने के बाद ही Backup Export उपलब्ध होगा।');
+ if(!Array.isArray(archivedLeadIds))throw new Error('Archive स्थिति सत्यापित नहीं हुई। Cloud Sync Refresh करके फिर कोशिश करें।');
+ const childKeys=['followups','visits','bookings','callLogs'],parentFields=['lead','lead_id','leadId','client_id'];
+ const snapshot=JSON.parse(JSON.stringify(source||{})),archived=new Set(archivedLeadIds.map(id=>String(id)));
+ const leads=Array.isArray(snapshot.leads)?snapshot.leads:[];
+ snapshot.leads=leads.filter(lead=>lead&&lead.id!=null&&!archived.has(String(lead.id)));
+ const visibleLeadIds=new Set(snapshot.leads.map(lead=>String(lead.id)));
+ delete snapshot._restrictedCache;
+ for(const key of childKeys){
+  if(!Array.isArray(snapshot[key]))continue;
+  snapshot[key]=snapshot[key].filter(row=>{
+   if(!row||typeof row!=='object')return false;
+   const refs=parentFields.map(field=>row[field]).filter(value=>value!==null&&value!==undefined&&String(value).trim()!=='').map(value=>String(value));
+   return refs.length>0&&refs.every(id=>id===refs[0])&&visibleLeadIds.has(refs[0]);
+  });
+ }
+ return snapshot;
+};
 function leadOptions(id){$(id).innerHTML=db.leads.slice(-500).reverse().map(l=>'<option value="'+l.id+'">'+esc(l.name)+' — '+esc(l.phone)+'</option>').join('')}
 function go(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===tab));document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));window.scrollTo(0,0)}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
@@ -219,7 +238,7 @@ $('messageForm').onsubmit=e=>{e.preventDefault();db.messages.push({text:$('messa
 $('inventoryForm').onsubmit=e=>{e.preventDefault();const unit=$('iUnit').value.trim();if(db.inventory.some(x=>x.project===$('iProject').value&&x.unit.toLowerCase()===unit.toLowerCase())){alert('यह Plot / Unit पहले से दर्ज है।');return}db.inventory.push({id:crypto.randomUUID(),project:$('iProject').value,unit,size:$('iSize').value,rate:$('iRate').value,status:$('iStatus').value,block:$('iBlock').value});e.target.reset();save();render();alert('Inventory unit सेव हो गई।')};
 $('paymentForm').onsubmit=e=>{e.preventDefault();if(!$('pBooking').value){alert('पहले Booking दर्ज करें।');return}db.payments.push({id:crypto.randomUUID(),booking:$('pBooking').value,amount:$('pAmount').value,date:$('pDate').value,mode:$('pMode').value,ref:$('pRef').value,due:$('pDue').value});e.target.reset();save();render();alert('Payment entry सेव हो गई।')};
 $('partnerForm').onsubmit=e=>{e.preventDefault();db.partners.push({id:crypto.randomUUID(),name:$('cpName').value,phone:$('cpPhone').value,firm:$('cpFirm').value,type:$('cpType').value,manager:$('cpManager').value,area:$('cpArea').value,kycRef:$('cpKyc').value,commission:$('cpCommission').value,project:$('cpProject').value,status:$('cpStatus').value});e.target.reset();save();render();alert('Channel partner सेव हो गया।')};$('payoutForm').onsubmit=e=>{e.preventDefault();db.partnerPayouts.push({id:crypto.randomUUID(),partner:$('payPartner').value,booking:$('payBooking').value,amount:$('payAmount').value,status:$('payStatus').value,date:$('payDate').value,ref:$('payRef').value,notes:$('payNotes').value});e.target.reset();save();render();alert('Broker commission entry सेव हो गई।')};
-let leadSearchTimer; $('leadSearch').oninput=()=>{clearTimeout(leadSearchTimer);leadSearchTimer=setTimeout(render,180)};$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='sr-developers-crm-backup.json';a.click();URL.revokeObjectURL(a.href)};
+let leadSearchTimer; $('leadSearch').oninput=()=>{clearTimeout(leadSearchTimer);leadSearchTimer=setTimeout(render,180)};$('export').onclick=()=>{try{const archivedLeadIds=typeof window.srGetArchivedLeadIds==='function'?window.srGetArchivedLeadIds():null;const snapshot=window.srCreateSafeBackupSnapshot(db,window.srCloudReady===true,archivedLeadIds);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));a.download='sr-developers-crm-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),0)}catch(err){alert('Backup Export उपलब्ध नहीं: '+(err?.message||'Cloud Sync फिर से चलाएँ।'))}};
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!x.leads||!x.staff)throw Error();db=x;save();render();alert('Backup restore हो गया।')}catch{alert('यह backup file सही नहीं है।')}};
 window.srDb=db;window.srRender=render;
 const crmRefreshButton=$('crmRefresh'),crmRefreshStatus=$('crmRefreshStatus');
