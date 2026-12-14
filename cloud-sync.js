@@ -3,6 +3,7 @@
   const reverse=Object.fromEntries(Object.entries(types).map(([k,v])=>[v,k]));
   let client=null,user=null,profile=null,ready=false,queue=Promise.resolve(),profileByName=new Map(),accessibleOwnerIds=new Set(),tombstoneChannel=null,deletedLeadIds=new Set(),lastRefreshAt=new Date(0).toISOString(),refreshInFlight=null,tombstoneEventSequence=0;
   const tombstoneEventChanges=new Map();
+  window.srGetArchivedLeadIds=()=>Array.from(deletedLeadIds);
   const refreshCheckpointKey=()=>`srcrm_refresh_checkpoint_v1:${user?.id||'unknown'}`;
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}

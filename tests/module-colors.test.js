@@ -71,7 +71,7 @@ test('lead, follow-up, booking and inventory records render shared status badges
   assert.match(app, /window\.srStatusBadge\(p\.status\)/);
   assert.match(html, /crm-premium\.css\?v=20261214-module1/);
   assert.match(html, /app\.js\?v=20261214-status1/);
-  assert.match(serviceWorker, /const C=['"]sr-crm-v51['"];/);
+  assert.match(serviceWorker, /const C=['"]sr-crm-v52['"];/);
   assert.match(serviceWorker, /status-badges\.js\?v=20261214-1/);
   assert.match(serviceWorker, /crm-premium\.css\?v=20261214-module1/);
 });
