@@ -69,7 +69,9 @@
       <h3 style="margin-top:18px">Sales Forecast</h3><div id="insForecast"></div>
     </div>
     <div id="insTeam" hidden>
-      <h3>Daily Team Performance</h3><label>रिपोर्ट की तारीख <input id="insReportDate" type="date" value="${today()}"></label>
+      <h3>Daily Team Performance Report</h3><label>रिपोर्ट की तारीख <input id="insReportDate" type="date" value="${today()}"></label>
+      <div class="ins-actions"><button type="button" id="insExportDaily">Download Daily Report (CSV)</button><span class="ins-muted">कर्मचारी-वार गतिविधि और दिन का सारांश</span></div>
+      <div id="insDailySummary" class="ins-grid"></div>
       <div id="insTeamTable" class="ins-scroll"></div>
       <p class="ins-muted">Lead count ownership के आधार पर है। Calls केवल CRM में दर्ज Call Attempt हैं; फोन पर वास्तव में बात हुई या नहीं, यह अलग से पुष्टि किए बिना नहीं माना जाता।</p>
     </div>
@@ -116,18 +118,27 @@
     if(!isManager()){$('insTeamTable').innerHTML='<p class="ins-muted">Manager Monitoring केवल Admin, Manager और Team Leader के लिए उपलब्ध है।</p>';return;}
     const d=db(), day=$('insReportDate')?.value || today(), staff=visibleStaff().map(p=>({id:p.id,employeeCode:p.employee_code||'ID pending',name:p.full_name,role:p.designation||p.role})).filter(p=>p.id);
     // Never fall back to an unrestricted locally cached staff list.
+    const dayLeads=(d.leads||[]).filter(l=>canSeeLead(l)&&dateOf(l.created||l.created_at||l.createdAt)===day);
+    const dayFups=(d.followups||[]).filter(x=>canSeeLead(leadById(x.lead||x.lead_id))&&dateOf(x.when)===day);
+    const dayDone=dayFups.filter(x=>x.completedAt||x.calledAt).length;
+    const dayPending=dayFups.length-dayDone;
+    const dayCalls=(d.callLogs||[]).filter(x=>canSeeLead(leadById(x.lead||x.lead_id))&&dateOf(x.at)===day);
+    const dayVisits=(d.visits||[]).filter(x=>canSeeLead(leadById(x.lead||x.lead_id))&&dateOf(x.when)===day);
+    const dayBookings=(d.bookings||[]).filter(x=>canSeeLead(leadById(x.lead||x.lead_id))&&dateOf(x.date||x.createdAt)===day);
+    $('insDailySummary').innerHTML=[['New Leads',dayLeads.length],['Call Entries',dayCalls.length],['Follow-ups Due',dayFups.length],['Completed',dayDone],['Pending',dayPending],['Site Visits',dayVisits.length],['Bookings',dayBookings.length]].map(([a,b])=>'<div class="ins-card"><small>'+esc(a)+'</small><strong>'+b+'</strong></div>').join('');
     const rows=staff.map(s=>{
       const mine=(d.leads||[]).filter(l=>canSeeLead(l)&&(leadOwner(l)===s.id||nameToId(l.assigned)===s.id));
       const ids=new Set(mine.map(l=>l.id));
-      const interactions=(d.callLogs||[]).filter(x=>ids.has(x.lead)&&dateOf(x.at)===day);
-      const follow=(d.followups||[]).filter(x=>ids.has(x.lead)&&dateOf(x.when)===day);
-      const v=(d.visits||[]).filter(x=>ids.has(x.lead)&&dateOf(x.when)===day);
-      const b=(d.bookings||[]).filter(x=>ids.has(x.lead)&&dateOf(x.date||x.createdAt)===day);
+      const newMine=dayLeads.filter(l=>leadOwner(l)===s.id||nameToId(l.assigned)===s.id).length;
+      const interactions=(d.callLogs||[]).filter(x=>ids.has(x.lead||x.lead_id)&&dateOf(x.at)===day);
+      const follow=(d.followups||[]).filter(x=>ids.has(x.lead||x.lead_id)&&dateOf(x.when)===day);
+      const v=(d.visits||[]).filter(x=>ids.has(x.lead||x.lead_id)&&dateOf(x.when)===day);
+      const b=(d.bookings||[]).filter(x=>ids.has(x.lead||x.lead_id)&&dateOf(x.date||x.createdAt)===day);
       const done=follow.filter(x=>x.completedAt||x.calledAt).length;
       const pending=follow.length-done;
-      return '<tr><td><b>'+esc(s.name)+'</b><br>'+esc(s.employeeCode)+'</td><td>'+esc(s.role)+'</td><td>'+mine.length+'</td><td>'+interactions.length+'</td><td>'+follow.length+' <small>(Pending '+pending+')</small></td><td>'+v.length+'</td><td>'+b.length+'</td></tr>';
+      return '<tr><td><b>'+esc(s.name)+'</b><br>'+esc(s.employeeCode)+'</td><td>'+esc(s.role)+'</td><td>'+newMine+'</td><td>'+mine.length+'</td><td>'+interactions.length+'</td><td>'+follow.length+'</td><td>'+done+'</td><td>'+pending+'</td><td>'+v.length+'</td><td>'+b.length+'</td></tr>';
     });
-    $('insTeamTable').innerHTML='<table><thead><tr><th>कर्मचारी</th><th>पद</th><th>Assigned Leads</th><th>Contact Entries</th><th>Follow-ups</th><th>Site Visits</th><th>Bookings</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>' || '<p class="ins-muted">कर्मचारी डेटा उपलब्ध नहीं।</p>';
+    $('insTeamTable').innerHTML='<table><thead><tr><th>कर्मचारी</th><th>पद</th><th>New Leads</th><th>Total Assigned</th><th>Call Entries</th><th>Follow-ups</th><th>Done</th><th>Pending</th><th>Site Visits</th><th>Bookings</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>' || '<p class="ins-muted">कर्मचारी डेटा उपलब्ध नहीं।</p>';
   }
   function renderCustomerOptions() {
     const q=($('insCustomerSearch')?.value||'').toLowerCase().trim();
@@ -148,6 +159,26 @@
   }
   root.addEventListener('click',e=>{const done=e.target.closest('[data-ins-done]');if(done){const f=(db().followups||[]).find(x=>x.id===done.dataset.insDone);if(f){f.completedAt=stamp();f.completedBy=profile().id||null;f.completedByName=who();localStorage.setItem('srcrm_v11',JSON.stringify(db()));if(window.srCloudReady&&window.srCloudPersist)window.srCloudPersist(db());refresh();}return;}const b=e.target.closest('[data-ins-tab]');if(!b)return;const key=b.dataset.insTab;['planner','team','history'].forEach(k=>{$('ins'+k[0].toUpperCase()+k.slice(1)).hidden=k!==key;});if(key==='team')renderTeam();if(key==='history')renderCustomerOptions();});
   $('insReportDate').addEventListener('change',renderTeam);
+  $('insExportDaily').addEventListener('click',()=>{
+    if(!isManager())return;
+    const d=db(), day=$('insReportDate').value||today(), staff=visibleStaff().filter(p=>p.id);
+    const cols=['Date','Employee ID','Employee','Designation','New Leads','Total Assigned Leads','Call Entries','Follow-ups Due','Follow-ups Done','Follow-ups Pending','Site Visits','Bookings'];
+    const rows=staff.map(s=>{
+      const mine=(d.leads||[]).filter(l=>canSeeLead(l)&&(leadOwner(l)===s.id||nameToId(l.assigned)===s.id));
+      const ids=new Set(mine.map(l=>l.id));
+      const dayLeads=(d.leads||[]).filter(l=>canSeeLead(l)&&dateOf(l.created||l.created_at||l.createdAt)===day&&(leadOwner(l)===s.id||nameToId(l.assigned)===s.id));
+      const calls=(d.callLogs||[]).filter(x=>ids.has(x.lead||x.lead_id)&&dateOf(x.at)===day).length;
+      const f=(d.followups||[]).filter(x=>ids.has(x.lead||x.lead_id)&&dateOf(x.when)===day);
+      const visits=(d.visits||[]).filter(x=>ids.has(x.lead||x.lead_id)&&dateOf(x.when)===day).length;
+      const bookings=(d.bookings||[]).filter(x=>ids.has(x.lead||x.lead_id)&&dateOf(x.date||x.createdAt)===day).length;
+      const done=f.filter(x=>x.completedAt||x.calledAt).length;
+      return [day,s.employee_code||'',s.full_name||'',s.designation||s.role||'',dayLeads.length,mine.length,calls,f.length,done,f.length-done,visits,bookings];
+    });
+    const csv=[cols,...rows].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+    const blob=new Blob(['\\uFEFF',csv],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='SR-Developers-Daily-Report-'+day+'.csv';a.click();URL.revokeObjectURL(url);
+  });
   $('insCustomerSearch').addEventListener('input',renderCustomerOptions);
   $('insCustomerSelect').addEventListener('change',renderHistory);
   $('insInteractionForm').addEventListener('submit',e=>{
