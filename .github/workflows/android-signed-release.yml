@@ -91,8 +91,8 @@ jobs:
           p=Path('android/variables.gradle')
           s=p.read_text()
           for key in ('compileSdkVersion','targetSdkVersion'):
-              pattern=rf'(?m)^(\\s*{key}\\s*=\\s*)\\d+'
-              s,n=re.subn(pattern,rf'\\g<1>36',s)
+              pattern=rf'(?m)^(\s*{key}\s*=\s*)\d+'
+              s,n=re.subn(pattern,rf'\g<1>36',s)
               if n != 1:
                   raise SystemExit(f'Expected exactly one {key} in android/variables.gradle; found {n}')
           p.write_text(s)
@@ -117,7 +117,7 @@ jobs:
             fi
           done
           # Normalize whitespace/newlines in the secret, then validate strict Base64.
-          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\\r\\n\\t ' | python3 -c 'import base64,sys; data=sys.stdin.buffer.read(); decoded=base64.b64decode(data, validate=True); sys.stdout.buffer.write(decoded)' > "$RUNNER_TEMP/sr-developers-release.jks"; then
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n\t ' | python3 -c 'import base64,sys; data=sys.stdin.buffer.read(); decoded=base64.b64decode(data, validate=True); sys.stdout.buffer.write(decoded)' > "$RUNNER_TEMP/sr-developers-release.jks"; then
             echo "::error::ANDROID_KEYSTORE_BASE64 is not valid Base64. Recreate the secret from the .jks/.keystore file using Base64 encoding; do not paste raw keystore text."
             exit 1
           fi
