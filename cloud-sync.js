@@ -387,6 +387,7 @@
         for(const row of incoming){
           const key=reverse[row.record_type];if(!key)continue;
           const item={...(row.payload||{}),id:row.id,owner_id:row.owner_id,created_by:row.created_by};
+          if(key==='leads'&&deletedLeadIds.has(row.id)){skipped++;continue;}
           if(!canSee(key,item)){skipped++;continue;}
           const idx=indexes[key].get(row.id);
           const current=idx===undefined?null:db[key][idx];
