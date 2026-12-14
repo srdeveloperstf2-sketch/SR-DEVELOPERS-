@@ -89,3 +89,11 @@ jobs:
         run: |
           test -s android/app/build/outputs/bundle/release/app-release.aab
           ls -lh android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Upload unsigned AAB for inspection only
+        uses: actions/upload-artifact@v4
+        with:
+          name: sr-crm-unsigned-aab-preflight
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 3
