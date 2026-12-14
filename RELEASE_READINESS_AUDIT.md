@@ -123,13 +123,10 @@ No production deployment, migration, permission change, data deletion, device te
 
 ### Archived-lead child RLS guard draft — 14 December 2026
 
-- Read-only live policy inspection found the current permissive `crm_records_read_scope` SELECT policy does not suppress child activity associated with tombstoned leads. A separate aggregate query found 661 `followup`, `visit`, `booking`, or `call_log` rows linked to lead tombstones; no tombstoned lead rows were still in the active `crm_records` table.
-- Live payload-key inspection confirmed these child record types use the `lead` parent field supported by the proposed helper.
-- A draft migration adds restrictive SELECT/INSERT/UPDATE/DELETE guards, hides tombstoned lead IDs and linked child activity from normal roles, rejects direct lead DELETE, and preserves the existing archive RPC and Admin restore. A companion rollback removes only the added policy/helper objects.
-- GitHub PR validation run [#49243888785](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49243888785) passed: 38 tests, 0 failed. The broader current local checkout run passed 46/46; JavaScript syntax checks and `git diff --check` passed. These are static/source tests only; no PostgreSQL execution or role-account acceptance test has been run.
-- The change is on a draft review branch based on PR #54’s feature branch. No production SQL, grants, data, deployment, or credentials were changed. Do not apply before encrypted backup and restore verification, independent SQL review, non-production policy tests, and explicit company-owner approval.
-- Production remains uncertified. Signed APK/AAB, real-device test, preview role acceptance, hierarchy acceptance, backup restore drill, and live integration tests remain pending or blocked as recorded above.
-
+- Read-only review found that the existing permissive `crm_records_read_scope` policy does not hide child activity whose parent lead is tombstoned. The fresh 09:22 UTC aggregate and orphan details are recorded in the next section; they supersede the earlier 661-row estimate.
+- The draft migration adds restrictive row filters while preserving the existing role-scoped access rules and Admin archive/restore path. It validates all supported child-parent references and checks expected policies/helpers before changing schema; it aborts when references are unresolved. The current orphan must be classified first. Rollback removes only the added guard objects.
+- PR #60 is open and draft on `security/archived-lead-child-rls-20261214` at `dc07788842960862462213c8d6a5e8d9bc08b76a`. Latest Actions run [#49254724152](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49254724152) passed 39 tests, 0 failed. Tests validate source/static migration guards only; they do not execute SQL or prove live role authorization.
+- No production SQL, grant, record, deployment, or credential was changed. Do not apply the migration before the unresolved orphan is classified, encrypted backup and non-production restore are verified, independent SQL review and role tests pass, and the company owner explicitly approves.
 
 ### Fresh archived-child and grant revalidation — 14 December 2026, 09:22 UTC
 
@@ -139,4 +136,37 @@ The PR #60 migration draft now checks each supported parent key, rejects conflic
 
 Fresh direct ACL inventory: anon and authenticated each have MAINTAIN, REFERENCES, TRIGGER, and TRUNCATE from postgres on the same 18 public relations (17 tables plus employee_activity_summary), 144 explicit grants total. Default ACLs add those four privileges for both API roles across graphql and graphql_public owned by supabase_admin, public owned by postgres and supabase_admin, and storage owned by postgres (40 default ACL entries). No ACL was changed; PR #52 remains a draft requiring exact dependency review and non-production validation.
 
-Current Supabase warnings include leaked-password protection disabled and 23 RLS auth init-plan performance findings. The connected project has no development branches. The prior PR #60 CI run #49244588287 passed on the old head; a new run is required after this review commit. SQL syntax/behavior and role authorization have not been executed in PostgreSQL.
+Current Supabase warnings include leaked-password protection disabled and 23 RLS auth init-plan performance findings. The connected project has no development branches. The latest PR #60 CI run [#49254724152](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49254724152) passed 39 tests, 0 failed. These checks are source/static tests; SQL behavior and role authorization have not been executed in PostgreSQL.
+
+## Final closure snapshot — 14 December 2026
+
+### Repository, PR and CI
+
+- GitHub lists 49 open PRs. PR #54 targets `main`; PRs #56, #57, #59, and #60 build on its feature branch; PR #61 is based on PR #57. PR #60 and #61 are draft and mergeable, but neither is merged. The repo has other open PRs outside this focused review; the reviewed high-risk items are recorded below.
+- PR #60 head `dc07788842960862462213c8d6a5e8d9bc08b76a` passed GitHub Actions run #49254724152 (39/39). PR #61 head `8062d23d8791a754d2f5b7776bad789ddb759be9` has no GitHub Actions run because the validation workflow only triggers for PRs targeting `main` or `feature/premium-crm-refresh-300-users`; its Vercel check passed, but the preview is SSO-protected and was not accepted in a browser.
+- Current local checkout `node --test`: 50 passed, 0 failed. `node --check` for `app.js`, `cloud-sync.js`, and `sw.js`, and `git diff --check` passed. Expected warning output came from test mocks for cache quota and Realtime absence; no test failed.
+- Historical failed runs reviewed: PR #48 run #48939834007 failed six refresh/session checks because its branch lacked the then-current refresh/session behavior and remembered-login field; PR #49 run #48995461598 failed because its delete queue issues a direct `crm_records` DELETE; PR #45 run #48903199871 failed eleven archive/refresh/session checks, including a no-restore assertion that contradicts the required Admin recovery path; PR #52 run #49089597216 failed six older refresh/session checks. These failures do not replace the current 50/50 local result, and PR #49's destructive path must not be merged.
+
+### Archived child records and security
+
+- Latest read-only Supabase snapshot at approximately 09:22 UTC: 733 child records; 692 linked to tombstoned leads (682 with archived lead payload, 10 tombstone-only), 40 linked to active leads, and 1 unresolved valid-UUID orphan. No reference was missing or malformed. No data changed. These counts are a point-in-time snapshot and must be refreshed before migration review.
+- PR #60 migration remains unexecuted and its preflight currently aborts on the unresolved orphan. Admin archive/restore remains preserved in the source design. Production RLS role testing remains not performed.
+- Direct ACL audit found 144 explicit excess grants: `anon` and `authenticated` each have `MAINTAIN`, `REFERENCES`, `TRIGGER`, and `TRUNCATE` on 17 public tables plus `employee_activity_summary`. `pg_default_acl` also contains 40 future table-privilege entries and 8 future function `EXECUTE` entries across public, storage, graphql, and graphql_public scopes. No grant changed. PR #52 is a narrow draft for public-scope hardening and does not cover all default ACL scopes; PR #2 is broad and conflicted. Neither was applied.
+- PR review: PR #48 would physically delete child activity and disable Admin recovery; PR #50 also includes a one-time child DELETE and removes restore; PR #45 asserts there must be no restore path. Keep Admin recovery and data preservation. PR #9 removes scheduled outbound email reports; preserve that feature unless the owner decides otherwise. PR #2 combines broad grants, defaults, functions, and unrelated changes and remains non-mergeable. PR #52 requires independent review and full default-ACL scope reconciliation.
+
+### App, backup and release gates
+
+- PR #61 adds a fail-closed general backup export that waits for verified cloud/archive state and excludes archived leads, child records with archived/missing/malformed/conflicting parent references, and `_restrictedCache`. It does not create a database backup or replace the encrypted Supabase backup/restore gate.
+- Existing local artifact directory contains `app-debug.apk` only. No signed release APK or AAB was built or signature-verified. This workspace has Java 17 but no Android SDK, Gradle wrapper, `adb`, generated `android/` project, Firebase JSON, or company keystore. The signed workflow requires `GOOGLE_SERVICES_JSON_BASE64`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`; secret values were not read or requested.
+- `SUPABASE_DB_URL` and `BACKUP_ENCRYPTION_PASSPHRASE` were not available for a verified encrypted backup; no checksum/decryption or restore drill was performed. No authorized isolated role accounts or non-production database branch were available.
+- Admin/Manager/Team Leader/Sales Executive live workflows, employee IDs, lead assignment/duplicates, Admin restore, follow-ups, attendance, leave, inventory, email reports, and responsive UI were not accepted with company test users. Branch Head and Super Admin are not live profile roles.
+- Firebase token registration/delivery/retry and real-device foreground/background notification behavior were not tested. TimelinesAI provider end-to-end authentication/retry/concurrent dedup was not tested; the deployed function remains unchanged. No 300-user controlled load test was run; observed query timings in the earlier performance section are not a capacity test. No production deployment, migration, privilege change, data deletion, merge, device test, or Play Store submission was performed.
+
+### Required company-owner actions
+
+1. First, set `SUPABASE_DB_URL` and `BACKUP_ENCRYPTION_PASSPHRASE` in protected GitHub Actions secrets, then run the encrypted backup and verify checksum/decryption and a restore into a separate non-production Supabase project. Do not send secret values in chat.
+2. Classify the one unresolved child reference without deleting it and review the 10 tombstone-only records; then authorize independent SQL and role testing before any production permission or RLS migration.
+3. Provide isolated role test accounts, a non-production test project, company Firebase JSON and existing company keystore through the secure configuration process, and an Android phone for acceptance testing. Set the next unused Play version code from Play Console.
+4. Complete Google Play phone and organization verification from the owner account. Do not submit placeholder values or claim verification until Play Console confirms it.
+
+**Release decision remains: NOT CERTIFIED.** Passing source tests and draft PRs do not satisfy production security, backup, live workflow, device, signing, or owner approval gates.
