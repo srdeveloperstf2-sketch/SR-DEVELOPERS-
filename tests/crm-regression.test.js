@@ -199,7 +199,8 @@ test('startup restores persisted auth before showing login and never treats star
   assert.match(auth, /if\(emitLogout\) window\.dispatchEvent\(new CustomEvent\('sr-auth-logout'\)\)/);
   assert.match(auth, /form\.hidden=true;\s*setState\('आपका सुरक्षित Login Session जाँचा जा रहा है/);
   assert.match(auth, /event==='INITIAL_SESSION'/);
-  assert.doesNotMatch(auth, /^[ \t]*showGate\(\);/m, 'startup must not invoke the logout gate as a standalone statement');
+  const startupCode=auth.slice(0,auth.indexOf('client.auth.onAuthStateChange'));
+  assert.doesNotMatch(startupCode, /showGate\(\);/, 'startup must not invoke the logout gate before auth state restoration');
   assert.doesNotMatch(auth, /client\.auth\.getSession\(\)\.then\(\(\{data\}\)=>\{if\(!passwordRecoveryMode\) verifySession\(data\.session\);\}\)/);
 });
 
