@@ -35,7 +35,7 @@ test('cloud sync cache quota failures do not abort initialization', async () => 
   assert.match(cloud, /select\('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active'\)/);
   assert.match(cloud, /function safeCacheSave\(db\)\{try\{localStorage\.setItem/);
   assert.match(cloud, /CRM local cache save failed; cloud remains primary/);
-  assert.equal((cloud.match(/safeCacheSave\(db\);/g)||[]).length, 3);
+  assert.ok((cloud.match(/safeCacheSave\(db\);/g)||[]).length >= 3, 'cache persistence must be guarded at initialization and refresh stages');
 
   const events=[];
   const profiles=[{id:'test-user',full_name:'Test User',role:'sales_executive',is_active:true}];
@@ -179,6 +179,7 @@ test('deleted leads are archived for admin and never hard-deleted by normal lead
   assert.match(cloud, /crm_record_tombstones/);
   assert.match(cloud, /deletedLeadIds\.has\(item\.id\)/);
   assert.match(cloud, /key==='leads'&&deletedLeadIds\.has\(item\.id\)\)continue/);
+  assert.match(cloud, /for\(const key of CHILD_KEYS\)db\[key\]=\(db\[key\]\|\|\[\]\)\.filter\(item=>leadIdOf\(item\)!==recordId\)/);
   assert.match(cloud, /count:'exact',head:true/);
   assert.match(cloud, /postgres_changes/);
   assert.match(cloud, /event\?\.eventType==='DELETE'/);
@@ -192,6 +193,16 @@ test('deleted leads are archived for admin and never hard-deleted by normal lead
   assert.match(app, /window\.srRefreshArchivedLeads=async/);
   assert.doesNotMatch(app, /window\.srRestoreArchivedLead=async/);
   assert.match(app, /archivedLeadsPanel/);
+});
+
+test('startup restores persisted auth before showing login and never treats startup as logout', () => {
+  assert.match(auth, /const showGate = \(emitLogout=true\)/);
+  assert.match(auth, /if\(emitLogout\) window\.dispatchEvent\(new CustomEvent\('sr-auth-logout'\)\)/);
+  assert.match(auth, /form\.hidden=true;\s*setState\('आपका सुरक्षित Login Session जाँचा जा रहा है/);
+  assert.match(auth, /event==='INITIAL_SESSION'/);
+  const startupCode=auth.slice(0,auth.indexOf('client.auth.onAuthStateChange'));
+  assert.doesNotMatch(startupCode, /showGate\(\);/, 'startup must not invoke the logout gate before auth state restoration');
+  assert.doesNotMatch(auth, /client\.auth\.getSession\(\)\.then\(\(\{data\}\)=>\{if\(!passwordRecoveryMode\) verifySession\(data\.session\);\}\)/);
 });
 
 test('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {
