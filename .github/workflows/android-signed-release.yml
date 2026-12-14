@@ -187,6 +187,48 @@ jobs:
           jarsigner -verify -verbose -certs "$AAB" >/dev/null
           sha256sum "$APK" "$AAB" | tee android-release-sha256.txt
 
+      - name: Verify APK and AAB use the same upload certificate
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          APK_CERT="$RUNNER_TEMP/apk-cert.txt"
+          AAB_CERT="$RUNNER_TEMP/aab-cert.txt"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs "$APK" > "$APK_CERT"
+          keytool -printcert -jarfile "$AAB" > "$AAB_CERT"
+          python3 - "$APK_CERT" "$AAB_CERT" <<'PY'
+          import re,sys
+          def digest(path):
+              text=open(path,encoding='utf-8').read()
+              match=re.search(r'(?im)^.*SHA-256(?: digest)?:\s*([0-9a-f:]{32,})\s*        uses: actions/upload-artifact@v4
+        with:
+          name: SR-Developers-CRM-Android-signed-release
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+            android-release-sha256.txt
+            android-release-metadata.txt
+          if-no-files-found: error
+          retention-days: 30
+,text)
+              if not match:
+                  raise SystemExit(f'Could not read SHA-256 signing certificate fingerprint from {path}')
+              return match.group(1).replace(':','').lower()
+          apk,aab=map(digest,sys.argv[1:])
+          if apk != aab:
+              raise SystemExit('APK and AAB signing certificate fingerprints do not match')
+          print('APK and AAB use the same signing certificate:',apk)
+          PY
+      - name: Record release metadata
+        run: |
+          {
+            echo "Repository: $GITHUB_REPOSITORY"
+            echo "Commit: $GITHUB_SHA"
+            echo "Workflow run: $GITHUB_RUN_ID"
+            echo "Package ID: in.srdevelopers.crm"
+            echo "Target SDK: 36"
+            echo "Built at (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > android-release-metadata.txt
       - name: Upload signed APK, AAB and checksums
         uses: actions/upload-artifact@v4
         with:
