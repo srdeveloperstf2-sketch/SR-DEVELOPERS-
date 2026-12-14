@@ -328,6 +328,84 @@
     window.dispatchEvent(new CustomEvent('sr-cloud-ready',{detail:{count:loadedCount,uploaded:0,skippedLocal:0,role:profile.role}}));
     return {loaded:loadedCount,uploaded:0,skippedLocal:0,backgroundLoading:hasMorePages};
   }
-  window.srCloudInit=init;
+
+  let lastRefreshAt=new Date(0).toISOString(),refreshInFlight=null;
+  const REFRESH_STATE_KEY='srcrm_last_refresh_v1';
+  try{lastRefreshAt=localStorage.getItem(REFRESH_STATE_KEY)||lastRefreshAt}catch(_){}
+  async function refreshFromCloud(){
+    if(!ready||!client||!user)throw new Error('पहले सुरक्षित Login पूरा होना जरूरी है।');
+    if(refreshInFlight)return refreshInFlight;
+    refreshInFlight=(async()=>{
+      const refreshStartedAt=new Date().toISOString();
+      const db=window.srDb||{};
+      const snapshot=new Map();
+      for(const key of Object.keys(types))for(const item of (db[key]||[]))snapshot.set(key+':'+item.id,JSON.stringify(item));
+      const progress=(phase,loaded,total)=>window.dispatchEvent(new CustomEvent('sr-cloud-refresh-progress',{detail:{phase,loaded,total}}));
+      try{
+        progress('deleted',0,0);
+        const tombstones=new Set(deletedLeadIds);
+        let from=0,page=[];
+        do{
+          const result=await client.from('crm_record_tombstones').select('record_id').eq('record_type','lead').order('record_id',{ascending:true}).range(from,from+499);
+          if(result.error)throw new Error('Deleted Leads की सूची नहीं मिल सकी: '+result.error.message);
+          page=result.data||[];for(const t of page)if(t.record_id)tombstones.add(t.record_id);
+          from+=500;progress('deleted',tombstones.size,null);
+        }while(page.length===500);
+        deletedLeadIds=tombstones;
+        const canSee=(key,item)=>{
+          if(key==='leads'&&deletedLeadIds.has(item.id))return false;
+          if(['followups','visits','bookings','callLogs'].includes(key)&&deletedLeadIds.has(item.lead))return false;
+          if(isAdmin())return true;
+          const owner=item.owner_id||item.ownerId||profileByName.get(String(item.assigned||'').trim().toLowerCase())||(
+            ['followups','visits','bookings','callLogs'].includes(key)?(db.leads||[]).find(l=>l.id===item.lead)?.owner_id:null
+          );
+          return !!owner&&accessibleOwnerIds.has(owner);
+        };
+        // Read the incremental window with a small overlap; deduplicate by record ID.
+        const since=new Date(Math.max(0,new Date(lastRefreshAt).getTime()-5000)).toISOString();
+        const incoming=[];from=0;page=[];
+        do{
+          const result=await client.from('crm_records').select('id,record_type,payload,owner_id,created_by,updated_at')
+            .gte('updated_at',since).order('updated_at',{ascending:true}).order('id',{ascending:true}).range(from,from+499);
+          if(result.error)throw new Error('Cloud records refresh नहीं हुए: '+result.error.message);
+          page=result.data||[];incoming.push(...page);from+=500;
+          progress('records',incoming.length,null);
+        }while(page.length===500);
+        const indexes=Object.fromEntries(Object.keys(types).map(key=>[key,new Map((db[key]||[]).map((x,i)=>[x.id,i]))]));
+        let applied=0,skipped=0;
+        for(const row of incoming){
+          const key=reverse[row.record_type];if(!key)continue;
+          const item={...(row.payload||{}),id:row.id,owner_id:row.owner_id,created_by:row.created_by};
+          if(!canSee(key,item)){skipped++;continue;}
+          const idx=indexes[key].get(row.id);
+          const current=idx===undefined?null:db[key][idx];
+          // Preserve local edits made after the refresh began; they will be picked up next pass.
+          if(current&&JSON.stringify(current)!==snapshot.get(key+':'+row.id)){skipped++;continue;}
+          if(current)db[key][idx]=item;else{indexes[key].set(row.id,(db[key]||[]).length);(db[key]||(db[key]=[])).push(item);}
+          applied++;
+        }
+        // Tombstones always win over cached or incremental rows, including children in every screen.
+        db.leads=(db.leads||[]).filter(x=>!deletedLeadIds.has(x.id));
+        const liveLeadIds=new Set(db.leads.map(x=>x.id));
+        for(const key of ['followups','visits','bookings','callLogs'])db[key]=(db[key]||[]).filter(x=>liveLeadIds.has(x.lead));
+        if(!isAdmin()){
+          for(const key of Object.keys(types))db[key]=(db[key]||[]).filter(x=>canSee(key,x));
+        }
+        safeCacheSave(db);
+        window.srRender?.();
+        lastRefreshAt=refreshStartedAt;
+        try{localStorage.setItem(REFRESH_STATE_KEY,lastRefreshAt)}catch(_){}
+        const result={applied,skipped,loaded:incoming.length,deleted:deletedLeadIds.size,refreshedAt:refreshStartedAt};
+        window.dispatchEvent(new CustomEvent('sr-cloud-refresh-complete',{detail:result}));
+        return result;
+      }catch(err){
+        window.dispatchEvent(new CustomEvent('sr-cloud-refresh-error',{detail:err?.message||String(err)}));
+        throw err;
+      }
+    })();
+    try{return await refreshInFlight}finally{refreshInFlight=null;}
+  }
+
+  window.srCloudInit=init;window.srCloudRefresh=refreshFromCloud;
   window.addEventListener('online',async()=>{if(!ready||!window.srDb)return;try{await flushDeletes()}catch(err){console.warn('Pending CRM deletes still waiting:',err.message)}try{await persist(window.srDb)}catch(err){console.warn('CRM cloud sync retry failed:',err.message)}});
 })();
