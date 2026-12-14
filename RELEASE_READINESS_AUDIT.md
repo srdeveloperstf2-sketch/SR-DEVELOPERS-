@@ -119,3 +119,11 @@ All database checks below were read-only catalog/aggregate queries against the a
 6. Replace full-history startup hydration with server-side scoped pagination/search; then measure login, dashboard, assignment, search, follow-up latency and concurrent load before claiming a 300-employee target.
 
 No production deployment, migration, permission change, data deletion, device test, or Google Play submission was performed.
+
+## Android AAB release workflow preparation — 14 December 2026
+
+- Draft PR [#59](https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/pull/59) makes the signed release workflow manual-only and requires the company owner to supply the next unused Google Play version code at dispatch time. It builds both `assembleRelease` and `bundleRelease`, validates the configured package/version, verifies the APK with `apksigner`, verifies the AAB with `jarsigner` and pinned official `bundletool` manifest inspection, and uploads both outputs as one Actions artifact.
+- Added three static workflow regression tests. Local full suite on the current review worktree: **45 passed, 0 failed**; JavaScript syntax checks and `git diff --check` passed. GitHub CRM PR Validation run **#130** passed on the release PR after basing it on the current refresh branch.
+- This verifies workflow source only. No Android Gradle build, signature check, artifact upload, install, or device test was performed: this workstation has Java and Node, but no npm, Gradle, Android SDK/ADB, generated Android project, Firebase configuration, or company signing keystore.
+- A signed release remains blocked until the owner confirms the next unused Play version code and configures these protected Actions secrets: `GOOGLE_SERVICES_JSON_BASE64`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The existing company keystore must be used; no replacement key was created.
+- PR #59 is draft and unmerged. No production database change, deployment, Play submission, or release artifact was produced.
