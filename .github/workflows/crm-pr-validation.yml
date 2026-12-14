@@ -1,15 +1,20 @@
 name: CRM PR Validation
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/premium-crm-refresh-300-users]
     paths:
       - 'index.html'
+      - 'crm-premium.css'
+      - 'crm-refresh.js'
+      - 'fcm-config-status.js'
+      - 'sw.js'
       - 'app.js'
       - 'cloud-sync.js'
       - 'auth.js'
       - 'notifications.js'
       - 'staff-control.js'
       - 'push-client.js'
+      - 'RELEASE_READINESS_AUDIT.md'
       - 'tests/**'
       - 'supabase/**'
       - '.github/workflows/crm-pr-validation.yml'
@@ -33,5 +38,7 @@ jobs:
           node --check notifications.js
           node --check staff-control.js
           node --check push-client.js
+          node --check crm-refresh.js
+          node --check fcm-config-status.js
       - name: Run CRM regression tests
         run: node --test tests/*.test.js

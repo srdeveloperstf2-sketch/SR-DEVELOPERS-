@@ -68,6 +68,7 @@ async function scheduleReminder(type,item,mins){
   if(delay>2147480000)return {ok:false,reason:'too_far'};
   setTimeout(()=>{if(Date.now()>=at)new Notification(title,{body,tag:type+'-'+item.id,silent:false})},delay);
   return {ok:true,browser:true};
+  return {ok:true,browser:true};
  }
  return {ok:false,reason:'permission'};
 }
@@ -120,7 +121,7 @@ $('paymentList').innerHTML=db.payments.slice().reverse().map(x=>'<div class="ite
 $('partnerList').innerHTML=db.partners.slice().reverse().map(x=>{const pl=db.leads.filter(l=>l.partnerId===x.id),pb=db.bookings.filter(b=>pl.some(l=>l.id===b.lead)),paid=db.partnerPayouts.filter(p=>p.partner===x.id&&p.status==='Paid').reduce((a,p)=>a+Number(p.amount||0),0),pending=db.partnerPayouts.filter(p=>p.partner===x.id&&p.status!=='Paid').reduce((a,p)=>a+Number(p.amount||0),0);return '<div class="item"><b>'+esc(x.name)+' <span class="tag">'+esc(x.status)+'</span></b><small>'+esc(x.type||'Broker')+' · '+esc(x.firm)+' · '+esc(x.phone)+' · '+esc(x.project)+' · Commission '+esc(x.commission)+'%</small><small>Area: '+esc(x.area)+' · Manager: '+esc(x.manager)+' · Leads: '+pl.length+' · Bookings: '+pb.length+' · Paid: ₹'+paid+' · Pending: ₹'+pending+'</small></div>'}).join('')||'<p class="muted">Partner अभी नहीं हैं।</p>';$('payoutList').innerHTML=db.partnerPayouts.slice().reverse().map(p=>'<div class="item"><b>₹'+esc(p.amount)+' · '+esc(p.status)+'</b><small>'+esc(db.partners.find(x=>x.id===p.partner)?.name||'Partner')+' · '+esc(nameOf(db.bookings.find(x=>x.id===p.booking)?.lead||''))+' · '+esc(p.date||'Date pending')+' · '+esc(p.ref)+' · '+esc(p.notes)+'</small></div>').join('')||'<p class="muted">अभी कोई commission payout दर्ज नहीं है।</p>';
 $('projectList').innerHTML=PROJECTS.map((p,i)=>{const media=(db.resources||[]).filter(r=>r.project===p);const photos=media.filter(r=>(r.mimeType||'').startsWith('image/')).length;const videos=media.filter(r=>(r.mimeType||'').startsWith('video/')).length;return '<div class="item project-library-card"><b>'+esc(p)+(i===6?' <span class="tag">Delivered</span>':'')+'</b><small>Leads: '+db.leads.filter(l=>l.project===p).length+' · Photos: '+photos+' · Videos: '+videos+' · Other resources: '+(media.length-photos-videos)+'</small><button class="tiny secondary" onclick="openProjectMedia('+i+')">इस Project की Media Library खोलें</button></div>'}).join('');const archivePanel=$('archivedLeadsPanel');if(archivePanel)archivePanel.style.display=String(window.srCurrentProfile?.role||'').trim().toLowerCase()==='admin'?'':'none';}
 window.openProjectMedia=i=>{const p=PROJECTS[Number(i)];if(!p)return;go('sharing');$('shareProject').value=p;$('resourceType').focus()};
-function profileById(id){return (window.srEmployeeDirectory||[]).find(p=>p.id===id)}function leadOwnerProfile(l){if(l.owner_id||l.ownerId)return profileById(l.owner_id||l.ownerId);const assigned=String(l.assigned||'').trim().toLowerCase();return (window.srEmployeeDirectory||[]).find(p=>String(p.full_name||'').trim().toLowerCase()===assigned)||window.srCurrentProfile||null}function leadOwnerLabel(l){const p=leadOwnerProfile(l);return p?(p.full_name+' ('+(p.designation||String(p.role||'').replace('_',' '))+')'):(l.assigned||'Unassigned / पुष्टि बाकी')}function leadCreatorLabel(l){const p=profileById(l.created_by||l.createdById);return p?.full_name||l.created_by_name||'पुराना रिकॉर्ड — Creator उपलब्ध नहीं'}function leadHierarchyLabel(l){const p=leadOwnerProfile(l);if(!p)return 'Reporting जानकारी उपलब्ध नहीं';const all=window.srEmployeeDirectory||[];const m=all.find(x=>x.id===p.manager_id);const tl=all.find(x=>x.id===p.team_leader_id);return 'Manager: '+(m?.full_name||'—')+' · Team Leader: '+(tl?.full_name|| (p.role==='team_leader'?p.full_name:'—'))}function nameOf(id){return db.leads.find(l=>l.id===id)?.name||'Lead deleted'}function employeeCodeOf(st){const directory=window.srEmployeeDirectory||[];const match=directory.find(p=>p.id===st.id||String(p.full_name||'').trim().toLowerCase()===String(st.name||'').trim().toLowerCase());return match?.employee_code||st.employee_code||'ID pending'}function list(key,fn){return db[key].slice().reverse().map(x=>'<div class="item">'+fn(x)+'<button class="tiny danger" onclick="del(\''+key+'\',\''+x.id+'\')">Delete</button></div>').join('')||'<p class="muted">अभी कोई रिकॉर्ड नहीं।</p>'}window.markFollowupDone=id=>{const item=db.followups.find(x=>x.id===id);if(!item||item.calledAt)return;item.calledAt=new Date().toISOString();cancelReminder('followup',id);save();render();};window.srArchivedLeadCache=[];
+function profileById(id){return (window.srEmployeeDirectory||[]).find(p=>p.id===id)}function leadOwnerProfile(l){if(l.owner_id||l.ownerId)return profileById(l.owner_id||l.ownerId);const assigned=String(l.assigned||'').trim().toLowerCase();return (window.srEmployeeDirectory||[]).find(p=>String(p.full_name||'').trim().toLowerCase()===assigned)||window.srCurrentProfile||null}function leadOwnerLabel(l){const p=leadOwnerProfile(l);return p?(p.full_name+' ('+(p.designation||String(p.role||'').replace('_',' '))+')'):(l.assigned||'Unassigned / पुष्टि बाकी')}function leadCreatorLabel(l){const p=profileById(l.created_by||l.createdById);return p?.full_name||l.created_by_name||'पुराना रिकॉर्ड — Creator उपलब्ध नहीं'}function leadHierarchyLabel(l){const p=leadOwnerProfile(l);if(!p)return 'Reporting जानकारी उपलब्ध नहीं';const all=window.srEmployeeDirectory||[];const m=all.find(x=>x.id===p.manager_id);const tl=all.find(x=>x.id===p.team_leader_id);return 'Manager: '+(m?.full_name||'—')+' · Team Leader: '+(tl?.full_name|| (p.role==='team_leader'?p.full_name:'—'))}function nameOf(id){return db.leads.find(l=>String(l.id)===String(id))?.name||'Lead unavailable'}function employeeCodeOf(st){const directory=window.srEmployeeDirectory||[];const match=directory.find(p=>p.id===st.id||String(p.full_name||'').trim().toLowerCase()===String(st.name||'').trim().toLowerCase());return match?.employee_code||st.employee_code||'ID pending'}function list(key,fn){const rows=(db[key]||[]).filter(x=>{if(!['followups','visits','bookings','callLogs'].includes(key))return true;const leadId=x.lead??x.lead_id??x.leadId??x.client_id;return leadId!=null&&db.leads.some(l=>String(l.id)===String(leadId));});return rows.slice().reverse().map(x=>'<div class="item">'+fn(x)+'<button class="tiny danger" onclick="del(\''+key+'\',\''+x.id+'\')">Delete</button></div>').join('')||'<p class="muted">अभी कोई रिकॉर्ड नहीं।</p>'}window.markFollowupDone=id=>{const item=db.followups.find(x=>x.id===id);if(!item||item.calledAt)return;item.calledAt=new Date().toISOString();cancelReminder('followup',id);save();render();};window.srArchivedLeadCache=[];
 window.srRefreshArchivedLeads=async()=>{
  const panel=$('archivedLeadsPanel'),box=$('archivedLeadList');
  if(!panel||!box)return;
@@ -161,10 +162,11 @@ window.del=async(k,id)=>{
  if(!confirm('इस रिकॉर्ड को हटाएँ?'))return;
  const related=[];
  if(k==='leads'){
+  const belongsToLead=item=>[item?.lead,item?.lead_id,item?.leadId,item?.client_id].some(value=>value!=null&&String(value)===String(id));
   for(const type of ['followups','visits','bookings','callLogs']){
-   const matches=(db[type]||[]).filter(x=>x.lead===id);
+   const matches=(db[type]||[]).filter(belongsToLead);
    for(const item of matches){if(type==='followups')cancelReminder('followup',item.id);if(type==='visits')cancelReminder('visit',item.id);related.push({key:type,id:item.id});}
-   db[type]=(db[type]||[]).filter(x=>x.lead!==id);
+   db[type]=(db[type]||[]).filter(item=>!belongsToLead(item));
   }
  }else if(k==='followups')cancelReminder('followup',id);
  else if(k==='visits')cancelReminder('visit',id);
@@ -219,7 +221,33 @@ $('paymentForm').onsubmit=e=>{e.preventDefault();if(!$('pBooking').value){alert(
 $('partnerForm').onsubmit=e=>{e.preventDefault();db.partners.push({id:crypto.randomUUID(),name:$('cpName').value,phone:$('cpPhone').value,firm:$('cpFirm').value,type:$('cpType').value,manager:$('cpManager').value,area:$('cpArea').value,kycRef:$('cpKyc').value,commission:$('cpCommission').value,project:$('cpProject').value,status:$('cpStatus').value});e.target.reset();save();render();alert('Channel partner सेव हो गया।')};$('payoutForm').onsubmit=e=>{e.preventDefault();db.partnerPayouts.push({id:crypto.randomUUID(),partner:$('payPartner').value,booking:$('payBooking').value,amount:$('payAmount').value,status:$('payStatus').value,date:$('payDate').value,ref:$('payRef').value,notes:$('payNotes').value});e.target.reset();save();render();alert('Broker commission entry सेव हो गई।')};
 let leadSearchTimer; $('leadSearch').oninput=()=>{clearTimeout(leadSearchTimer);leadSearchTimer=setTimeout(render,180)};$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='sr-developers-crm-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!x.leads||!x.staff)throw Error();db=x;save();render();alert('Backup restore हो गया।')}catch{alert('यह backup file सही नहीं है।')}};
-window.srDb=db;window.srRender=render;window.addEventListener('sr-cloud-ready',()=>{if(window.srCurrentProfile)scheduleMorningSummary()});window.addEventListener('sr-auth-ready',async()=>{try{const plugin=getLocalNotifications();if(plugin){const permitted=await askReminderPermission();if(permitted)await scheduleMorningSummary();}else await scheduleMorningSummary();}catch(e){console.warn('Notification startup check:',e)}});
+window.srDb=db;window.srRender=render;
+const crmRefreshButton=$('crmRefresh'),crmRefreshStatus=$('crmRefreshStatus');
+if(crmRefreshButton){
+ crmRefreshButton.addEventListener('click',async()=>{
+  crmRefreshButton.disabled=true;crmRefreshButton.textContent='↻ Loading…';
+  if(crmRefreshStatus)crmRefreshStatus.textContent='नई CRM जानकारी जाँची जा रही है…';
+  try{
+   if(!window.srCloudRefresh&&window.srCloudRetryInit){
+    await window.srCloudRetryInit();
+   }
+   if(!window.srCloudRefresh)throw new Error('Cloud Sync तैयार नहीं है। Logout करके दोबारा Login करें; फिर Refresh दबाएँ।');
+   const result=await window.srCloudRefresh();
+   render();
+   if(crmRefreshStatus)crmRefreshStatus.textContent='अपडेट: '+result.updated+' बदले · '+result.removed+' हटाए गए';
+  }catch(err){
+   if(crmRefreshStatus)crmRefreshStatus.textContent='Refresh असफल: '+(err?.message||String(err));
+  }finally{
+   crmRefreshButton.disabled=false;crmRefreshButton.textContent='↻ Refresh Leads';
+  }
+ });
+}
+window.addEventListener('sr-cloud-refresh-complete',e=>{
+ const d=e.detail||{};
+ render();
+ if(crmRefreshStatus)crmRefreshStatus.textContent='अपडेट: '+(d.updated||0)+' बदले · '+(d.removed||0)+' हटाए गए';
+});
+window.addEventListener('sr-cloud-ready',()=>{if(window.srCurrentProfile)scheduleMorningSummary()});window.addEventListener('sr-auth-ready',async()=>{try{const plugin=getLocalNotifications();if(plugin){const permitted=await askReminderPermission();if(permitted)await scheduleMorningSummary();}else await scheduleMorningSummary();}catch(e){console.warn('Notification startup check:',e)}});
 window.srSetProfiles=profiles=>{
  const local=String(window.srCurrentProfile?.role||'').trim().toLowerCase()==='admin'?(db.staff||[]).filter(x=>!x.profileId):[];
  const mapped=(profiles||[]).map(p=>({id:p.id,profileId:p.id,name:p.full_name||p.email||'Staff',phone:p.phone||'',role:p.designation||(p.role==='sales_executive'?'Sales Executive':p.role==='team_leader'?'Team Leader':p.role==='manager'?'Manager':'Admin'),employee_code:p.employee_code||'',designation:p.designation||'',target:'',managerId:p.manager_id||'',managerName:(profiles||[]).find(m=>m.id===p.manager_id)?.full_name||'',active:p.is_active!==false}));
@@ -247,4 +275,3 @@ window.useResource=i=>{const r=(db.resources||[])[i];if(!r)return;$('shareProjec
 window.deleteResource=async i=>{if(!confirm('इस resource link को हटाएँ?'))return;const item=db.resources[i];db.resources.splice(i,1);save();render();if(item?.id&&window.srCloudDelete){try{await window.srCloudDelete('resources',item.id)}catch(err){alert('Cloud delete pending: '+(err.message||err))}}};
 function resourceMessage(r){return 'नमस्ते! S.R. Developers की ओर से '+r.project+' की '+r.type+' जानकारी आपके लिए। '+(r.label?r.label+' ':'')+'देखने के लिए लिंक खोलें: '+r.url}
 $('shareForm').onsubmit=async e=>{e.preventDefault();const l=db.leads.find(x=>x.id===$('shareLead').value);if(!l){alert('पहले ग्राहक की Lead सेव करें।');return}const phone=String(l.whatsapp||l.phone||'').replace(/[^0-9]/g,'');if(!phone){alert('ग्राहक का WhatsApp नंबर दर्ज करें।');return}const r=(db.resources||[]).find(x=>x.url===$('shareUrl').value.trim());const msg=$('shareMessage').value.trim()||('नमस्ते '+l.name+', S.R. Developers की ओर से '+$('sendProject').value+' की '+$('shareType').value+' जानकारी: '+$('shareUrl').value.trim());if(r?.storagePath&&r.mimeType&&navigator.canShare&&navigator.share){try{const response=await fetch(r.url);const blob=await response.blob();const file=new File([blob],r.fileName||'project-media', {type:r.mimeType});if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:r.project,text:msg});return;}}catch(err){if(err.name==='AbortError')return;console.warn('Native media share fallback:',err);}}window.open('https://wa.me/'+(phone.length===10?'91'+phone:phone)+'?text='+encodeURIComponent(msg),'_blank','noopener');};
-
