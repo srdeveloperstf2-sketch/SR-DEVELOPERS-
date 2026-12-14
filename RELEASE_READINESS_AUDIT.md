@@ -119,3 +119,11 @@ All database checks below were read-only catalog/aggregate queries against the a
 6. Replace full-history startup hydration with server-side scoped pagination/search; then measure login, dashboard, assignment, search, follow-up latency and concurrent load before claiming a 300-employee target.
 
 No production deployment, migration, permission change, data deletion, device test, or Google Play submission was performed.
+
+## Premium module-color refinement — 14 December 2026
+
+- Added distinct accent and light-background colors for the 14 existing CRM views plus the existing Staff Control view. Module headings, active navigation, buttons, focus rings, and dashboard summary cards follow the module palette. The application does not currently have separate Notifications or Settings views; this change does not invent them.
+- Added one shared, HTML-escaped status-badge renderer and applied it to lead status and priority, follow-up completion, booking status, inventory, partner/payout status, and the existing Delivered project label. Unknown labels render as neutral text badges rather than being treated as successful.
+- Added the status helper to the service-worker asset list, changed cache-busting URLs, and advanced the cache name to `sr-crm-v51` so offline clients receive the new styling and renderer.
+- Local validation: `node --test` passed **41/41**; `node --check app.js` and `node --check status-badges.js` passed; `git diff --check` passed. An initial run exposed a malformed lead-list template and a missing status alias; both source issues were fixed before the passing rerun.
+- This is source-only work pending review. No browser-based visual acceptance, real-user login, Android device check, merge, deployment, database change, or production action was performed. Overall CRM production certification remains blocked by the security, backup, role acceptance, integration, load, signing, and device gates above.

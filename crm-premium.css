@@ -178,3 +178,69 @@ footer{padding:28px 16px;color:#75847a}
 .portal-register-panel .muted{font-size:10px;color:#78867c}
 .portal-footer{margin-top:22px;text-align:center;color:#89958d;font-size:10px}
 @media(max-width:560px){.auth-gate{padding:12px}.auth-card.portal-card{padding:22px 18px;border-radius:19px}.portal-brand img{width:78px}.portal-register-panel form{grid-template-columns:1fr}.portal-register-panel .wide{grid-column:1}}
+
+/* Per-module color identities; status colors below stay consistent across views. */
+#dashboard.view{--module-accent:#1d4ed8;--module-tint:#eff6ff}
+#leads.view{--module-accent:#0f766e;--module-tint:#f0fdfa}
+#followups.view{--module-accent:#c2410c;--module-tint:#fff7ed}
+#visits.view{--module-accent:#7e22ce;--module-tint:#faf5ff}
+#bookings.view{--module-accent:#15803d;--module-tint:#f0fdf4}
+#inventory.view{--module-accent:#0e7490;--module-tint:#ecfeff}
+#payments.view{--module-accent:#be185d;--module-tint:#fdf2f8}
+#partners.view{--module-accent:#9a3412;--module-tint:#fff7ed}
+#attendance.view{--module-accent:#4338ca;--module-tint:#eef2ff}
+#team.view{--module-accent:#334155;--module-tint:#f1f5f9}
+#reports.view{--module-accent:#6d28d9;--module-tint:#f5f3ff}
+#projects.view{--module-accent:#115e59;--module-tint:#f0fdfa}
+#sharing.view{--module-accent:#0369a1;--module-tint:#f0f9ff}
+#tools.view{--module-accent:#475569;--module-tint:#f8fafc}
+#staffControl.view{--module-accent:#1e3a8a;--module-tint:#eff6ff}
+
+.view[id]{min-width:0;padding:clamp(8px,1.5vw,14px);border:1px solid #dbe4ee;border-radius:20px;background:var(--module-tint,#f8fafc)}
+.view[id]>.panel,.view[id] .panel{--module-panel-pad:clamp(15px,2.3vw,22px);padding:var(--module-panel-pad);border-color:#dce5ed;background:#fff}
+.view[id]> .panel>h2:first-child{
+ margin:calc(var(--module-panel-pad)*-1);margin-bottom:var(--module-panel-pad);
+ padding:14px var(--module-panel-pad);border-radius:16px 16px 0 0;
+ background:var(--module-accent);color:#fff;font-size:16px;letter-spacing:.15px;
+}
+.view[id]>.panel>.panelhead:has(>h2:first-child){
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,auto);align-items:center;
+ gap:10px;margin:calc(var(--module-panel-pad)*-1);margin-bottom:var(--module-panel-pad);
+ padding:10px var(--module-panel-pad);border-radius:16px 16px 0 0;background:var(--module-accent)
+}
+.view[id]>.panel>.panelhead:has(>h2:first-child)>h2{margin:0;padding:0;background:transparent;color:#fff;font-size:16px}
+.view[id]>.panel>.panelhead:has(>h2:first-child)>input{width:100%;max-width:none;min-height:38px;border-color:rgba(255,255,255,.7)}
+.view[id] button:not(.secondary):not(.danger):not(.portal-text-btn){background:var(--module-accent);box-shadow:0 4px 12px rgba(15,23,42,.10)}
+.view[id] button:not(.secondary):not(.danger):not(.portal-text-btn):hover{filter:brightness(1.08)}
+.view[id] .secondary{border-color:#dce5ed;background:var(--module-tint);color:var(--module-accent)}
+.view[id] input:focus,.view[id] select:focus,.view[id] textarea:focus{border-color:var(--module-accent);box-shadow:0 0 0 3px rgba(15,23,42,.10)}
+#tabs button.active[data-tab="dashboard"]{background:#1d4ed8}
+#tabs button.active[data-tab="leads"]{background:#0f766e}
+#tabs button.active[data-tab="followups"]{background:#c2410c}
+#tabs button.active[data-tab="visits"]{background:#7e22ce}
+#tabs button.active[data-tab="bookings"]{background:#15803d}
+#tabs button.active[data-tab="inventory"]{background:#0e7490}
+#tabs button.active[data-tab="payments"]{background:#be185d}
+#tabs button.active[data-tab="partners"]{background:#9a3412}
+#tabs button.active[data-tab="attendance"]{background:#4338ca}
+#tabs button.active[data-tab="team"]{background:#334155}
+#tabs button.active[data-tab="reports"]{background:#6d28d9}
+#tabs button.active[data-tab="projects"]{background:#115e59}
+#tabs button.active[data-tab="sharing"]{background:#0369a1}
+#tabs button.active[data-tab="tools"]{background:#475569}
+.view#dashboard .stats article{border-top:3px solid #1d4ed8}
+.view#dashboard .stats article:nth-child(2){border-top-color:#c2410c}
+.view#dashboard .stats article:nth-child(3){border-top-color:#7e22ce}
+.view#dashboard .stats article:nth-child(4){border-top-color:#15803d}
+.view[id] .tag.status-badge{margin-inline:3px;border-width:1px;border-style:solid;font-size:11px;line-height:1.25}
+.view[id] .status-new,.view[id] .status-info{border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8}
+.view[id] .status-hot,.view[id] .status-overdue,.view[id] .status-missed{border-color:#fecaca;background:#fef2f2;color:#b91c1c}
+.view[id] .status-warm,.view[id] .status-pending{border-color:#fed7aa;background:#fff7ed;color:#c2410c}
+.view[id] .status-cold,.view[id] .status-neutral,.view[id] .status-offline{border-color:#d1d5db;background:#f3f4f6;color:#4b5563}
+.view[id] .status-visit{border-color:#e9d5ff;background:#faf5ff;color:#7e22ce}
+.view[id] .status-success,.view[id] .status-online{border-color:#bbf7d0;background:#f0fdf4;color:#15803d}
+@media(max-width:560px){
+ .view[id]{padding:7px;border-radius:16px}
+ .view[id]>.panel>.panelhead:has(>h2:first-child){grid-template-columns:minmax(0,1fr);gap:8px}
+}
+
