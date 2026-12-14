@@ -22,9 +22,14 @@
     window.dispatchEvent(new CustomEvent('sr-auth-ready',{detail:{user,profile}}));
     // Team profiles are loaded after cloud sync in verifySession.
   };
-  const showGate = () => { window.srCurrentProfile=null; login.hidden=false; appHeader.hidden=true; appMain.hidden=true; if(footer)footer.hidden=true; signOut.hidden=true; window.dispatchEvent(new CustomEvent('sr-auth-logout')); };
-  showGate();
+  const showGate = (emitLogout=true) => { window.srCurrentProfile=null; login.hidden=false; appHeader.hidden=true; appMain.hidden=true; if(footer)footer.hidden=true; signOut.hidden=true; form.hidden=false; if(emitLogout) window.dispatchEvent(new CustomEvent('sr-auth-logout')); };
+  // Restore the persisted Supabase session before presenting the login form.
+  // Startup is not a user logout: emitting sr-auth-logout here revokes native push registration.
+  login.hidden=false; appHeader.hidden=true; appMain.hidden=true; if(footer)footer.hidden=true; signOut.hidden=true;
+  form.hidden=true;
+  setState('आपका सुरक्षित Login Session जाँचा जा रहा है…');
   if (!cfg.url || !cfg.publishableKey || !window.supabase) {
+    form.hidden=false;
     setState('Supabase configuration missing. Admin से संपर्क करें।',true); return;
   }
   const client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:'sr-developers-crm-auth'}});
@@ -98,7 +103,11 @@
   });
   let passwordRecoveryMode=false;
   client.auth.onAuthStateChange((event,session)=>{
-    if(event==='PASSWORD_RECOVERY'){
+    if(event==='INITIAL_SESSION'){
+      if(passwordRecoveryMode)return;
+      if(session){setTimeout(()=>verifySession(session),0);}
+      else{showGate(false);setState('Login करने के लिए अपनी Employee ID और Password डालें।');}
+    }else if(event==='PASSWORD_RECOVERY'){
       passwordRecoveryMode=true;
       showGate();
       recoveryBox.hidden=false;
@@ -370,7 +379,6 @@
     if(!regPanel.hidden)regPanel.scrollIntoView({behavior:'smooth',block:'nearest'});
   });
 
-  client.auth.getSession().then(({data})=>{if(!passwordRecoveryMode) verifySession(data.session);});
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     btn.disabled=true; btn.textContent='लॉगिन हो रहा है…'; setState('आपकी जानकारी जाँची जा रही है।');
