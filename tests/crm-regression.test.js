@@ -179,6 +179,7 @@ test('deleted leads are archived for admin and never hard-deleted by normal lead
   assert.match(cloud, /crm_record_tombstones/);
   assert.match(cloud, /deletedLeadIds\.has\(item\.id\)/);
   assert.match(cloud, /key==='leads'&&deletedLeadIds\.has\(item\.id\)\)continue/);
+  assert.match(cloud, /for\(const key of CHILD_KEYS\)db\[key\]=\(db\[key\]\|\|\[\]\)\.filter\(item=>leadIdOf\(item\)!==recordId\)/);
   assert.match(cloud, /count:'exact',head:true/);
   assert.match(cloud, /postgres_changes/);
   assert.match(cloud, /event\?\.eventType==='DELETE'/);
