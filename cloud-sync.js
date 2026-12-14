@@ -86,6 +86,16 @@
   }
   async function deleteRecord(key,id){
     if(!types[key]||!id)return;
+    if(key==='leads'){
+      // Hide immediately on this device and keep a durable local tombstone while offline.
+      deletedLeadIds.add(id);
+      const db=window.srDb||{};
+      db.leads=(db.leads||[]).filter(x=>x.id!==id);
+      for(const childKey of ['followups','visits','bookings','callLogs'])db[childKey]=(db[childKey]||[]).filter(x=>x.lead!==id);
+      safeCacheSave(db);
+      try{const local=JSON.parse(localStorage.getItem('srcrm_local_lead_tombstones_v1')||'[]');if(!local.includes(id)){local.push(id);localStorage.setItem('srcrm_local_lead_tombstones_v1',JSON.stringify(local));}}catch(_){}
+      window.srRender?.();
+    }
     const pending=readDeleteQueue();
     if(!pending.some(x=>x.key===key&&x.id===id)){pending.push({key,id});writeDeleteQueue(pending);}
     if(!ready||!client||!user)return {queued:true};
@@ -154,6 +164,7 @@
     // Keep the login-critical request deliberately small. The remaining records
     // are hydrated after the app is usable, so large CRM histories cannot block login.
     deletedLeadIds=new Set();
+    try{for(const id of JSON.parse(localStorage.getItem('srcrm_local_lead_tombstones_v1')||'[]'))deletedLeadIds.add(id)}catch(_){}
     let deletedPage=deletedFirst.data||[];
     for(const item of deletedPage)if(item.record_id)deletedLeadIds.add(item.record_id);
     for(let from=500;deletedPage.length===500;from+=500){
