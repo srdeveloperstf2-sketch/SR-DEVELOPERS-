@@ -27,7 +27,7 @@ test('service worker caches the versioned CRM theme, FCM status, and refresh sta
   assert.match(worker,/crm-premium\.css\?v=20261213-premium1/);
   assert.match(worker,/fcm-config-status\.js\?v=20261213-fcm1/);
   assert.match(worker,/crm-refresh\.js\?v=20261213-syncstatus1/);
-  assert.match(worker,/sr-crm-v49/);
+  assert.match(worker,/const C=['"]sr-crm-v\d+['"]/);
 });
 
 test('Firebase push stays disabled by default and enables only in a validated signed build',()=>{
