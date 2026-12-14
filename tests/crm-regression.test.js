@@ -194,6 +194,15 @@ test('deleted leads are archived for admin and never hard-deleted by normal lead
   assert.match(app, /archivedLeadsPanel/);
 });
 
+test('startup restores persisted auth before showing login and never treats startup as logout', () => {
+  assert.match(auth, /const showGate = \(emitLogout=true\)/);
+  assert.match(auth, /if\(emitLogout\) window\.dispatchEvent\(new CustomEvent\('sr-auth-logout'\)\)/);
+  assert.match(auth, /form\.hidden=true;\s*setState\('आपका सुरक्षित Login Session जाँचा जा रहा है/);
+  assert.match(auth, /event==='INITIAL_SESSION'/);
+  assert.doesNotMatch(auth, /^\s*showGate\(\);/m);
+  assert.doesNotMatch(auth, /client\.auth\.getSession\(\)\.then\(\(\{data\}\)=>\{if\(!passwordRecoveryMode\) verifySession\(data\.session\);\}\)/);
+});
+
 test('Supabase auth persists sessions and refreshes tokens until explicit logout', () => {
   assert.match(auth, /persistSession:true/);
   assert.match(auth, /autoRefreshToken:true/);
