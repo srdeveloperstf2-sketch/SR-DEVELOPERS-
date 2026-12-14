@@ -168,18 +168,22 @@
     verificationInFlight=(async()=>{
     const {data,error}=await client.from('profiles').select('full_name,role,designation,is_active,employee_code').eq('id',session.user.id).maybeSingle();
     if(error || !data || !data.is_active){await client.auth.signOut();showGate();setState('इस User की सक्रिय कर्मचारी Profile नहीं मिली। Admin से संपर्क करें।',true);return}
+    let appShown=false;
+    // The staff profile is verified at this point. A later cloud-sync/network
+    // failure must not invalidate the authenticated session or force a logout.
+    window.srCurrentProfile={id:session.user.id,email:session.user.email,...data};
     try {
       if(typeof window.srCloudInit!=='function') throw new Error('Cloud sync module लोड नहीं हुआ। पेज refresh करें।');
       const sync=await window.srCloudInit(client,session.user,data);
-      window.srCurrentProfile={id:session.user.id,email:session.user.email,...data};
-      showApp(session.user,data);
+      showApp(session.user,data); appShown=true;
       await loadVisibleTeamProfiles();
       if(isAdminProfile(data)) await initStaffAdmin();
       setState('Cloud sync जुड़ा है · '+sync.loaded+' जरूरी रिकॉर्ड तुरंत लोड · '+(sync.backgroundLoading?'बाकी डेटा background में लोड हो रहा है':'सभी रिकॉर्ड लोड')+' · '+sync.uploaded+' अपलोड'+(sync.skippedLocal?' · '+sync.skippedLocal+' दूसरे Staff के Local रिकॉर्ड सुरक्षा के कारण रोके गए':''));
       // showApp already emitted sr-auth-ready once; do not trigger native plugins twice.
     } catch(syncError) {
-      showGate();
-      setState('Cloud Sync शुरू नहीं हुआ: '+(syncError?.message||String(syncError))+' — Admin से संपर्क करें।',true);
+      if(!appShown){showApp(session.user,data);appShown=true;}
+      setState('Login सुरक्षित है, लेकिन Cloud Sync उपलब्ध नहीं है: '+(syncError?.message||String(syncError))+' — नेटवर्क जाँचें और Sync दोबारा करें।',true);
+      window.dispatchEvent(new CustomEvent('sr-cloud-init-failed',{detail:{message:syncError?.message||String(syncError)}}));
     }
     })();
     try { return await verificationInFlight; }
