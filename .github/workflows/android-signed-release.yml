@@ -1,4 +1,4 @@
-name: Build signed S.R. Developers Android APK
+name: Build signed S.R. Developers Android APK and AAB
 
 on:
   workflow_dispatch:
@@ -81,6 +81,24 @@ jobs:
           if [ -f google-services.json ]; then
             cp google-services.json android/app/google-services.json
           fi
+      - name: Enforce Google Play API 36 target
+        run: |
+          set -euo pipefail
+          test -f android/variables.gradle
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('android/variables.gradle')
+          s=p.read_text()
+          for key in ('compileSdkVersion','targetSdkVersion'):
+              pattern=rf'(?m)^(\\s*{key}\\s*=\\s*)\\d+'
+              s,n=re.subn(pattern,rf'\\g<1>36',s)
+              if n != 1:
+                  raise SystemExit(f'Expected exactly one {key} in android/variables.gradle; found {n}')
+          p.write_text(s)
+          print('Android compileSdkVersion and targetSdkVersion set to 36')
+          PY
+          grep -E 'compileSdkVersion|targetSdkVersion' android/variables.gradle
       - name: Sync Android project
         run: npx cap sync android
 
@@ -150,16 +168,32 @@ jobs:
           echo "::error::Signed release build failed after 3 attempts."
           exit 1
 
-      - name: Verify APK signature
+      - name: Build signed Android App Bundle
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          ./gradlew --no-daemon --stacktrace bundleRelease
+
+      - name: Verify APK and AAB signatures and calculate checksums
         run: |
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose "$APK"
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$AAB"
+          jarsigner -verify -verbose -certs "$AAB" >/dev/null
+          sha256sum "$APK" "$AAB" | tee android-release-sha256.txt
 
-      - name: Upload signed release APK
+      - name: Upload signed APK, AAB and checksums
         uses: actions/upload-artifact@v4
         with:
           name: SR-Developers-CRM-Android-signed-release
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+            android-release-sha256.txt
           if-no-files-found: error
           retention-days: 30
