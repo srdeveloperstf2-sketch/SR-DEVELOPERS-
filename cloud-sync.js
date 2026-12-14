@@ -5,11 +5,14 @@
   const uuid=()=>crypto.randomUUID();
   function safeCacheSave(db){try{localStorage.setItem('srcrm_v11',JSON.stringify(db));return true;}catch(err){console.warn('CRM local cache save failed; cloud remains primary:',err);window.dispatchEvent(new CustomEvent('sr-local-storage-full'));return false;}}
   const normalize=(item)=>({...item,id:item.id||uuid()});
+  // Child rows use lead_id in Supabase tables and may use lead in older local caches.
+  const leadIdOf=item=>item?.lead_id||item?.lead||item?.leadId||null;
+  const CHILD_KEYS=['followups','visits','bookings','callLogs'];
   function ownerFor(key,item,db){
     const byName=name=>profileByName.get(String(name||'').trim().toLowerCase());
     if(key==='leads') return item.owner_id||item.ownerId||byName(item.assigned)||user.id;
-    if(['followups','visits','bookings'].includes(key)){
-      const lead=(db.leads||[]).find(x=>x.id===item.lead);
+    if(CHILD_KEYS.includes(key)){
+      const lead=(db.leads||[]).find(x=>x.id===leadIdOf(item));
       // Fail closed if a parent lead is not hydrated: do not silently reassign
       // child activity to the current user during background migration.
       return item.owner_id||item.ownerId||(lead?(lead.owner_id||lead.ownerId||byName(lead.assigned)):null)||null;
@@ -91,7 +94,7 @@
       deletedLeadIds.add(id);
       const db=window.srDb||{};
       db.leads=(db.leads||[]).filter(x=>x.id!==id);
-      for(const childKey of ['followups','visits','bookings','callLogs'])db[childKey]=(db[childKey]||[]).filter(x=>x.lead!==id);
+      for(const childKey of CHILD_KEYS)db[childKey]=(db[childKey]||[]).filter(x=>leadIdOf(x)!==id);
       safeCacheSave(db);
       try{const local=JSON.parse(localStorage.getItem('srcrm_local_lead_tombstones_v1')||'[]');if(!local.includes(id)){local.push(id);localStorage.setItem('srcrm_local_lead_tombstones_v1',JSON.stringify(local));}}catch(_){}
       window.srRender?.();
@@ -211,8 +214,8 @@
       if(item.created_by===user.id||item.createdById===user.id)return true;
       const byNameLocal=name=>profileByName.get(String(name||'').trim().toLowerCase());
       let owner=item.owner_id||item.ownerId||byNameLocal(item.assigned);
-      if(!owner&&['followups','visits','bookings'].includes(key)){
-        const lead=(db.leads||[]).find(x=>x.id===item.lead);
+      if(!owner&&CHILD_KEYS.includes(key)){
+        const lead=(db.leads||[]).find(x=>x.id===leadIdOf(item));
         owner=lead?.owner_id||lead?.ownerId||byNameLocal(lead?.assigned)||lead?.created_by;
       }
       return !!owner&&accessibleOwnerIds.has(owner);
@@ -237,7 +240,7 @@
     if(deletedLeadIds.size){
       db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));
       const liveLeadIds=new Set(db.leads.map(item=>item.id));
-      for(const key of ['followups','visits','bookings','callLogs'])db[key]=(db[key]||[]).filter(item=>liveLeadIds.has(item.lead));
+      for(const key of CHILD_KEYS)db[key]=(db[key]||[]).filter(item=>liveLeadIds.has(leadIdOf(item)));
     }
     safeCacheSave(db);
     window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;window.srCloudRestoreArchivedLead=restoreArchivedLead;ready=true;window.srCloudReady=true;
@@ -370,10 +373,10 @@
         deletedLeadIds=tombstones;
         const canSee=(key,item)=>{
           if(key==='leads'&&deletedLeadIds.has(item.id))return false;
-          if(['followups','visits','bookings','callLogs'].includes(key)&&deletedLeadIds.has(item.lead))return false;
+          if(CHILD_KEYS.includes(key)&&deletedLeadIds.has(leadIdOf(item)))return false;
           if(isAdmin())return true;
           const owner=item.owner_id||item.ownerId||profileByName.get(String(item.assigned||'').trim().toLowerCase())||(
-            ['followups','visits','bookings','callLogs'].includes(key)?(db.leads||[]).find(l=>l.id===item.lead)?.owner_id:null
+            CHILD_KEYS.includes(key)?(db.leads||[]).find(l=>l.id===leadIdOf(item))?.owner_id:null
           );
           return !!owner&&accessibleOwnerIds.has(owner);
         };
@@ -404,7 +407,7 @@
         // Tombstones always win over cached or incremental rows, including children in every screen.
         db.leads=(db.leads||[]).filter(x=>!deletedLeadIds.has(x.id));
         const liveLeadIds=new Set(db.leads.map(x=>x.id));
-        for(const key of ['followups','visits','bookings','callLogs'])db[key]=(db[key]||[]).filter(x=>liveLeadIds.has(x.lead));
+        for(const key of CHILD_KEYS)db[key]=(db[key]||[]).filter(x=>liveLeadIds.has(leadIdOf(x)));
         if(!isAdmin()){
           for(const key of Object.keys(types))db[key]=(db[key]||[]).filter(x=>canSee(key,x));
         }
