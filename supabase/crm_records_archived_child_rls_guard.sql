@@ -54,6 +54,7 @@ $$;
 -- untrusted JSON text to UUID. Tombstone IDs are already readable to active
 -- authenticated staff for client-side stale-cache suppression.
 create or replace function public.crm_child_parent_not_archived(
+  p_record_id uuid,
   p_record_type text,
   p_payload jsonb
 )
@@ -72,6 +73,13 @@ as $$
     ) as lead_id
   )
   select case
+    when p_record_type = 'lead' then
+      not exists (
+        select 1
+        from public.crm_record_tombstones t
+        where t.record_type = 'lead'
+          and t.record_id = p_record_id
+      )
     when p_record_type in ('followup','visit','booking','call_log') then
       parent_ref.lead_id is not null
       and not exists (
@@ -85,8 +93,8 @@ as $$
   from parent_ref;
 $$;
 
-revoke all on function public.crm_child_parent_not_archived(text,jsonb) from public, anon;
-grant execute on function public.crm_child_parent_not_archived(text,jsonb) to authenticated;
+revoke all on function public.crm_child_parent_not_archived(uuid,text,jsonb) from public, anon;
+grant execute on function public.crm_child_parent_not_archived(uuid,text,jsonb) to authenticated;
 
 drop policy if exists crm_records_active_archive_select_guard on public.crm_records;
 create policy crm_records_active_archive_select_guard
@@ -95,7 +103,7 @@ create policy crm_records_active_archive_select_guard
     public.current_role() is not null
     and (
       public.is_admin()
-      or public.crm_child_parent_not_archived(record_type, payload)
+      or public.crm_child_parent_not_archived(id, record_type, payload)
     )
   );
 
@@ -106,7 +114,7 @@ create policy crm_records_active_archive_insert_guard
     public.current_role() is not null
     and (
       public.is_admin()
-      or public.crm_child_parent_not_archived(record_type, payload)
+      or public.crm_child_parent_not_archived(id, record_type, payload)
     )
   );
 
@@ -117,14 +125,14 @@ create policy crm_records_active_archive_update_guard
     public.current_role() is not null
     and (
       public.is_admin()
-      or public.crm_child_parent_not_archived(record_type, payload)
+      or public.crm_child_parent_not_archived(id, record_type, payload)
     )
   )
   with check (
     public.current_role() is not null
     and (
       public.is_admin()
-      or public.crm_child_parent_not_archived(record_type, payload)
+      or public.crm_child_parent_not_archived(id, record_type, payload)
     )
   );
 
@@ -139,7 +147,7 @@ create policy crm_records_active_archive_delete_guard
     and record_type <> 'lead'
     and (
       public.is_admin()
-      or public.crm_child_parent_not_archived(record_type, payload)
+      or public.crm_child_parent_not_archived(id, record_type, payload)
     )
   );
 

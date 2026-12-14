@@ -120,14 +120,12 @@ All database checks below were read-only catalog/aggregate queries against the a
 
 No production deployment, migration, permission change, data deletion, device test, or Google Play submission was performed.
 
-## Read-only archived-child RLS review — 14 December 2026
 
-- A read-only production catalog query confirmed the current permissive `crm_records_read_scope` has no tombstone predicate. Current child-row access still follows owner/creator/team scope, so an authorized non-admin can read activity linked to an archived lead directly through the table API. The Admin-only archive-payload policy and active-staff tombstone policy are present.
-- Draft PR #60 adds only restrictive policies and a SECURITY INVOKER helper. It preserves existing permissive role scope, leaves child rows and Admin archive/restore untouched, prevents direct hard deletion of lead rows, and adds active-profile checks. A companion rollback removes only the added policies/helper.
-- Static regression coverage was added. This is not a database execution or role-acceptance test. No production schema, RLS policy, grant, or CRM row was modified.
-- Apply only after an encrypted backup and non-production restore drill, independent review, and explicit owner approval. Then test all roles and Admin restore with isolated accounts. The separate excess TRUNCATE grants remain a distinct security blocker covered by PR #52.
+### Archived-lead child RLS guard draft — 14 December 2026
 
-## Read-only RLS evidence — 14 December 2026
-
-- `public.crm_records`, `public.crm_record_tombstones`, and `public.crm_deleted_records` all have RLS enabled and `FORCE ROW LEVEL SECURITY` disabled; all three are owned by `postgres`. This supports the current owner-run archive RPC assumption; the draft migration aborts if that assumption changes.
-- The only observed `crm_records` SELECT policy was permissive and did not filter tombstoned parents. No destructive proof or production write was performed.
+- Read-only live policy inspection found the current permissive `crm_records_read_scope` SELECT policy does not suppress child activity associated with tombstoned leads. A separate aggregate query found 661 `followup`, `visit`, `booking`, or `call_log` rows linked to lead tombstones; no tombstoned lead rows were still in the active `crm_records` table.
+- Live payload-key inspection confirmed these child record types use the `lead` parent field supported by the proposed helper.
+- A draft migration adds restrictive SELECT/INSERT/UPDATE/DELETE guards, hides tombstoned lead IDs and linked child activity from normal roles, rejects direct lead DELETE, and preserves the existing archive RPC and Admin restore. A companion rollback removes only the added policy/helper objects.
+- Local verification: `node --test` 46/46 passed; JavaScript syntax checks and `git diff --check` passed. These are static/source tests only; no PostgreSQL execution or role-account acceptance test has been run.
+- The change is on a draft review branch based on PR #54’s feature branch. No production SQL, grants, data, deployment, or credentials were changed. Do not apply before encrypted backup and restore verification, independent SQL review, non-production policy tests, and explicit company-owner approval.
+- Production remains uncertified. Signed APK/AAB, real-device test, preview role acceptance, hierarchy acceptance, backup restore drill, and live integration tests remain pending or blocked as recorded above.

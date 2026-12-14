@@ -24,6 +24,8 @@ test('normal child reads and writes recognize current and legacy parent fields a
   }
   assert.match(migration, /public\.crm_record_tombstones/);
   assert.match(migration, /t\.record_type = 'lead'/);
+  assert.match(migration, /when p_record_type = 'lead'[\s\S]*?t\.record_id = p_record_id/);
+  assert.match(migration, /crm_child_parent_not_archived\(id, record_type, payload\)/);
   assert.match(migration, /security invoker/i);
 });
 
@@ -43,6 +45,7 @@ test('rollback removes only the added guard objects and leaves data intact', () 
     'crm_records_active_archive_select_guard',
     'crm_child_parent_not_archived'
   ]) assert.ok(rollback.includes(name));
+  assert.match(rollback, /drop function if exists public\.crm_child_parent_not_archived\(uuid,text,jsonb\)/);
   assert.doesNotMatch(rollback, /delete\s+from\s+public\./i);
   assert.doesNotMatch(rollback, /truncate\s+table/i);
   assert.doesNotMatch(rollback, /drop\s+table/i);
