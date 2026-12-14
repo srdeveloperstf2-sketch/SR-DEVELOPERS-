@@ -234,7 +234,11 @@
     }
     db._restrictedCache=[...restored,...nextRestricted];
     // Tombstones remove deleted leads from stale device caches before any background upsert.
-    if(deletedLeadIds.size)db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));
+    if(deletedLeadIds.size){
+      db.leads=(db.leads||[]).filter(item=>!deletedLeadIds.has(item.id));
+      const liveLeadIds=new Set(db.leads.map(item=>item.id));
+      for(const key of ['followups','visits','bookings','callLogs'])db[key]=(db[key]||[]).filter(item=>liveLeadIds.has(item.lead));
+    }
     safeCacheSave(db);
     window.srCloudPersist=persist;window.srCloudDelete=deleteRecord;window.srCloudListArchivedLeads=listArchivedLeads;window.srCloudRestoreArchivedLead=restoreArchivedLead;ready=true;window.srCloudReady=true;
     try{
@@ -245,6 +249,7 @@
           const recordId=event?.new?.record_id||event?.old?.record_id;
           if(!recordId)return;
           db.leads=(db.leads||[]).filter(item=>item.id!==recordId);
+          for(const key of ['followups','visits','bookings','callLogs'])db[key]=(db[key]||[]).filter(item=>item.lead!==recordId);
           safeCacheSave(db);
           window.srRender?.();
           window.dispatchEvent(new CustomEvent('sr-cloud-lead-archived',{detail:{recordId}}));
