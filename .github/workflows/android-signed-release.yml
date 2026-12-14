@@ -200,17 +200,7 @@ jobs:
           import re,sys
           def digest(path):
               text=open(path,encoding='utf-8').read()
-              match=re.search(r'(?im)^.*SHA-?256(?: digest)?:\s*([0-9a-f:]{32,})\s*        uses: actions/upload-artifact@v4
-        with:
-          name: SR-Developers-CRM-Android-signed-release
-          path: |
-            android/app/build/outputs/apk/release/app-release.apk
-            android/app/build/outputs/bundle/release/app-release.aab
-            android-release-sha256.txt
-            android-release-metadata.txt
-          if-no-files-found: error
-          retention-days: 30
-,text)
+              match=re.search(r'(?im)^.*SHA-?256(?: digest)?:\s*([0-9a-f:]{32,})\s*$',text)
               if not match:
                   raise SystemExit(f'Could not read SHA-256 signing certificate fingerprint from {path}')
               return match.group(1).replace(':','').lower()
@@ -229,6 +219,7 @@ jobs:
             echo "Target SDK: 36"
             echo "Built at (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > android-release-metadata.txt
+
       - name: Upload signed APK, AAB and checksums
         uses: actions/upload-artifact@v4
         with:
