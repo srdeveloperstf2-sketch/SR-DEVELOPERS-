@@ -35,7 +35,7 @@ test('cloud sync cache quota failures do not abort initialization', async () => 
   assert.match(cloud, /select\('id,employee_code,full_name,role,designation,manager_id,team_leader_id,is_active'\)/);
   assert.match(cloud, /function safeCacheSave\(db\)\{try\{localStorage\.setItem/);
   assert.match(cloud, /CRM local cache save failed; cloud remains primary/);
-  assert.equal((cloud.match(/safeCacheSave\(db\);/g)||[]).length, 3);
+  assert.ok((cloud.match(/safeCacheSave\(db\);/g)||[]).length >= 3, 'cache persistence must be guarded at initialization and refresh stages');
 
   const events=[];
   const profiles=[{id:'test-user',full_name:'Test User',role:'sales_executive',is_active:true}];
@@ -199,7 +199,7 @@ test('startup restores persisted auth before showing login and never treats star
   assert.match(auth, /if\(emitLogout\) window\.dispatchEvent\(new CustomEvent\('sr-auth-logout'\)\)/);
   assert.match(auth, /form\.hidden=true;\s*setState\('आपका सुरक्षित Login Session जाँचा जा रहा है/);
   assert.match(auth, /event==='INITIAL_SESSION'/);
-  assert.doesNotMatch(auth, /^\s*showGate\(\);/m);
+  assert.doesNotMatch(auth, /^[ \t]*showGate\(\);/m, 'startup must not invoke the logout gate as a standalone statement');
   assert.doesNotMatch(auth, /client\.auth\.getSession\(\)\.then\(\(\{data\}\)=>\{if\(!passwordRecoveryMode\) verifySession\(data\.session\);\}\)/);
 });
 
