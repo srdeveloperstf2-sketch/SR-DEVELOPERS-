@@ -1,0 +1,41 @@
+name: Android release preflight
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '*.js'
+      - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android-signed-release.yml'
+      - '.github/workflows/android-release-preflight.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate CRM JavaScript syntax
+        run: |
+          node --check app.js
+          node --check emi.js
+          node --check cloud-sync.js
+          node --check auth.js
+          node --check staff-control.js
+          node --check notifications.js
+          node --check partner-admin.js
+          node --check crm-insights.js
+          node --check push-client.js
+      - name: Install dependencies
+        run: npm install
+      - name: Run CRM regression tests
+        run: node --test tests/*.test.js
