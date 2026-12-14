@@ -1,5 +1,5 @@
-const C='sr-crm-v50';
-const ASSETS=['./','./index.html','./styles.css','./crm-premium.css?v=20261213-premium1','./staff-control.css','./staff-control.js','./partner-admin.js','./cloud-sync.js?v=20261213-refresh2','./auth.js?v=20261213-refresh2','./app.js?v=20261213-refresh2','./emi.js','./manifest.webmanifest','./icon.svg','./assets/sr-developers-logo.svg','./notifications.js','./fcm-config-status.js?v=20261213-fcm1','./push-client.js','./crm-insights.js','./crm-refresh.js?v=20261213-syncstatus1','./partner.js'];
+const C='sr-crm-v51';
+const ASSETS=['./','./index.html','./styles.css','./crm-premium.css?v=20261214-module1','./staff-control.css','./staff-control.js','./partner-admin.js','./cloud-sync.js?v=20261213-refresh2','./auth.js?v=20261213-refresh2','./status-badges.js?v=20261214-1','./app.js?v=20261214-status1','./emi.js','./manifest.webmanifest','./icon.svg','./assets/sr-developers-logo.svg','./notifications.js','./fcm-config-status.js?v=20261213-fcm1','./push-client.js','./crm-insights.js','./crm-refresh.js?v=20261213-syncstatus1','./partner.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

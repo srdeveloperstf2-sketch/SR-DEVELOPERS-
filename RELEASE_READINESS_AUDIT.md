@@ -119,3 +119,18 @@ All database checks below were read-only catalog/aggregate queries against the a
 6. Replace full-history startup hydration with server-side scoped pagination/search; then measure login, dashboard, assignment, search, follow-up latency and concurrent load before claiming a 300-employee target.
 
 No production deployment, migration, permission change, data deletion, device test, or Google Play submission was performed.
+
+## Premium module-color refinement — 14 December 2026
+
+- Added distinct accent and light-background colors for the 14 existing CRM views plus the existing Staff Control view. Module headings, active navigation, buttons, focus rings, and dashboard summary cards follow the module palette. The application does not currently have separate Notifications or Settings views; this change does not invent them.
+- Added one shared, HTML-escaped status-badge renderer and applied it to lead status and priority, follow-up completion, booking status, inventory, partner/payout status, and the existing Delivered project label. Unknown labels render as neutral text badges rather than being treated as successful.
+- Added the status helper to the service-worker asset list, changed cache-busting URLs, and advanced the cache name to `sr-crm-v51` so offline clients receive the new styling and renderer.
+- Local validation: `node --test` passed **41/41**; `node --check app.js` and `node --check status-badges.js` passed; `git diff --check` passed. An initial run exposed a malformed lead-list template and a missing status alias; both source issues were fixed before the passing rerun.
+- Vercel automatically built a non-production preview for PR #57 and reported it READY: [CRM preview](https://sr-developers-crm-preview-p9bf2b4yu-srdeveloperstf2-9155.vercel.app). The browser redirected to Vercel sign-in, so the module styling and CRM login could not be visually accepted in this session. The company owner must open the preview with authorized Vercel access and provide a secure test path if further role testing is required. No production deployment, merge, database change, or production action was performed. Overall CRM production certification remains blocked by the security, backup, role acceptance, integration, load, signing, and device gates above.
+
+## Deleted-lead child-view regression — 14 December 2026
+
+- Confirmed the current review branch's normal list renderer requires follow-ups, visits, bookings, and call logs to reference a lead present in the active lead list. It recognizes `lead`, legacy `lead_id`, `leadId`, and `client_id` parent fields. This preserves unrelated message rows and leaves archived payload access to the Admin-only archive path.
+- Added a runtime regression test with active and archived records, including legacy parent fields and archived notes. The test executes the CRM list helper and verifies archived children do not render as `Lead deleted`/`Lead unavailable`.
+- Local validation after adding the test: `node --test` passed **42/42**; `node --check app.js`, `node --check status-badges.js`, `node --check sw.js`, and `git diff --check` passed.
+- This validates client list filtering only. Live RLS authorization, real-user deletion/restoration, and database-side child visibility remain unaccepted until authorized test accounts and a controlled environment are available. No database or production data changed.

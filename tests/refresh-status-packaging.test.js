@@ -24,7 +24,8 @@ test('CRM refresh control performs cloud sync without reloading the page',()=>{
 });
 
 test('service worker caches the versioned CRM theme, FCM status, and refresh status scripts',()=>{
-  assert.match(worker,/crm-premium\.css\?v=20261213-premium1/);
+  assert.match(worker,/crm-premium\.css\?v=\d{8}-[a-z0-9]+/);
+  assert.match(worker,/status-badges\.js\?v=20261214-1/);
   assert.match(worker,/fcm-config-status\.js\?v=20261213-fcm1/);
   assert.match(worker,/crm-refresh\.js\?v=20261213-syncstatus1/);
   assert.match(worker,/const C=['"]sr-crm-v\d+['"]/);
