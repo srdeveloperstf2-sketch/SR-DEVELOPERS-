@@ -1,26 +1,47 @@
-# Archived Lead Child RLS Guard — Draft Review
+# Archived lead child RLS review — 14 December 2026
 
-## Observed production catalog
+## Fresh read-only data snapshot
 
-A read-only query on 14 December 2026 found one permissive SELECT policy on public.crm_records. It allows active records by Admin, creator, owner, or visible team membership, but does not exclude lead rows that still have tombstones or follow-up, visit, booking, or call records linked to crm_record_tombstones. The tombstone table permits active authenticated staff to read only record IDs and types; the archived payload table remains Admin-only.
+Production queries were read-only. At approximately 09:22 UTC, `public.crm_records` contained 733 follow-up, visit, booking, and call-log rows:
 
-## Proposed source change
+| Type | Total | Tombstone + archived payload | Tombstone only | Active parent | Unresolved orphan | Missing/malformed reference |
+|---|---:|---:|---:|---:|---:|---:|
+| Call log | 667 | 650 | 0 | 16 | 1 | 0 |
+| Follow-up | 58 | 28 | 9 | 21 | 0 | 0 |
+| Site visit | 7 | 4 | 1 | 2 | 0 | 0 |
+| Booking | 1 | 0 | 0 | 1 | 0 | 0 |
+| **Total** | **733** | **682** | **10** | **40** | **1** | **0** |
 
-The draft migration adds four restrictive policies. These are ANDed with the existing permissive scope, so existing ownership and team rules remain in force. They:
+Thus 692 child rows were linked to tombstoned leads (682 with an archived lead payload and 10 with only a tombstone); one call log has a syntactically valid UUID parent reference with no active lead, tombstone, or archived lead payload. The previous 661 figure is stale. Counts can change as staff create activity; rerun the aggregate immediately before any future migration review. No child records were deleted or changed.
 
-- require an active CRM profile for authenticated reads and writes;
-- hide lead rows with their own tombstone and child rows linked through lead, lead_id, leadId, or client_id to a tombstoned lead;
-- prevent normal users from creating, changing, or deleting activity linked to an archived lead;
-- block direct hard deletion of lead rows through the authenticated table API, preserving the existing archive/restore RPC path.
+## Live policy combination
 
-The observed live payload keys for `followup`, `visit`, `booking`, and `call_log` contain the `lead` parent field supported by the guard. The SQL review remains source-level: it has not been installed or exercised with role credentials.
+The active `crm_records` table has RLS enabled and not forced. Its four permissive policies are:
 
-The existing Admin-only crm_deleted_records policy and restore_crm_record function are not changed. Child rows remain stored; restoring the lead removes its tombstone and makes those rows eligible for normal role-scoped access again.
+- SELECT `crm_records_read_scope`: Admin, creator, owner, or visible team.
+- INSERT `crm_records_insert_scope`: creator must be the current user and owner must be self, Admin, or in the user's team.
+- UPDATE `crm_records_update_scope`: Admin, creator, owner, or visible team, for both existing and new row checks.
+- DELETE `crm_records_delete_scope`: Admin or creator.
 
-## Reversibility and release gates
+`crm_record_tombstones_active_read` exposes tombstone IDs/types only to authenticated profiles with a role. `crm_deleted_records_admin_read` is Admin-only. PostgreSQL ORs the applicable permissive policy with any others and ANDs all restrictive policies. The draft therefore adds restrictive checks without replacing the owner/team/creator policies. Admin retains SELECT/INSERT/UPDATE access through the Admin branch; direct deletion of leads and tombstoned child rows is denied even for Admin. The existing soft-delete and Admin restore RPCs remain unchanged.
 
-- The rollback drops only the four new restrictive policies and their helper function. It does not delete or rewrite records, tombstones, archive payloads, grants, or existing policies.
-- The migration has preflight guards for the expected table, RLS, permissive read policy, and owner-run archive function. If the live catalog differs, it aborts.
-- Local static regression coverage checks policy shape and rollback scope. This is not a PostgreSQL execution test or live role-acceptance test.
-- Do not apply until an encrypted backup has been verified, a non-production restore drill has passed, the migration has independent database review, and the company owner explicitly approves it.
-- After approval, test read/insert/update/delete under isolated Admin, Manager, Team Leader, and Sales Executive accounts; confirm Admin archive/restore preserves child history; then recheck all current permissive policies and grants. Production was not changed by this draft.
+## Draft guard and rollback
+
+`crm_records_archived_child_rls_guard.sql` is not applied. It checks the expected RLS state, exact read-policy shape, required role helpers, owner-run archive RPC, tombstone-column access, and absence of pre-existing guard objects. It rejects missing/malformed parent references and unresolved orphans before making any DDL change. **The live unresolved orphan currently causes the preflight to abort.** Owner classification is needed before reconsidering the migration; do not delete the row to satisfy the preflight.
+
+The helper checks every supported payload key (`lead`, `lead_id`, `leadId`, `client_id`). Missing/malformed/conflicting references fail closed, and a tombstone on any referenced ID hides the row. The rollback drops only these four policies and this helper. It changes no records, grants, archive payloads, existing policies, or restore functions.
+
+The migration has only static regression coverage in this environment. No PostgreSQL execution, role-account SELECT/INSERT/UPDATE/DELETE test, archive/restore cycle, transfer test, or performance measurement has been run. No development database branch exists, and production was not modified.
+
+## Separate application export issue
+
+The general JSON export previously serialized the entire in-memory `db`, including `_restrictedCache`, which can contain rows hidden from the current employee. A separate draft code change builds an active-lead-only export after cloud sync and removes the restricted cache. It also drops child rows with archived, missing, malformed, or conflicting lead references. Tests use synthetic records and do not exercise a browser session or production role.
+
+## Required next actions
+
+1. Company owner classifies the one orphan without deleting it and reviews the 10 tombstone-only records, including whether Admin needs a dedicated child-history screen.
+2. Owner configures encrypted backup secrets through protected GitHub Actions settings; do not send their values in chat.
+3. Produce and verify the encrypted backup and restore it to a separate non-production database.
+4. Obtain an independent database review and run isolated Admin/Manager/Team Leader/Sales Executive tests for reads, writes, deletes, archive, restore, and transfer.
+5. Only then request explicit owner approval for any production migration.
+
