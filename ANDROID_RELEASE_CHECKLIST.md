@@ -4,11 +4,12 @@ This checklist is for the first Google Play release. Keep the app's upload key p
 
 ## Current verified preparation
 
-- Firebase Android JSON was decoded and checked for package `in.srdevelopers.crm` in the unsigned AAB preflight.
-- Capacitor Android project generation and sync passed.
-- Android `compileSdkVersion` and `targetSdkVersion` were set to 36 in CI.
-- Unsigned AAB compilation and file-existence checks passed.
-- CRM JavaScript syntax and regression test workflow passed.
+- Latest CRM JavaScript syntax and regression workflow: PASS, GitHub Actions run `49397812939` (30 tests passed, 0 failed; 15 December 2026 IST).
+- Latest unsigned Android AAB preflight: PASS, run `49397812768`; Firebase Android JSON/package validation, Capacitor project creation/sync, API 36 enforcement, AAB compilation, file check, and artifact upload all passed.
+- Unsigned AAB artifact uploaded by run `49397812768`: artifact ID `16812402376`, name `sr-crm-unsigned-aab-preflight` (verification only; short retention).
+- These CI results confirm the Firebase configuration was available and validated during that run; they do not guarantee future secret availability or replace owner-side Firebase Console review.
+- The unsigned AAB is for build verification only. It is not eligible for Play Console upload.
+- GitHub Actions logs emit a Node.js 20 deprecation warning for the current `@v4` actions; it did not fail either run and is a maintenance item, not a release pass/fail gate.
 - The unsigned AAB is for build verification only. It is not eligible for Play Console upload.
 
 ## Laptop-only: create a new upload key
