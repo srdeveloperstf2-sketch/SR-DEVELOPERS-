@@ -51,7 +51,7 @@ The Firebase secret `GOOGLE_SERVICES_JSON_BASE64` is already present and passed 
 
 ## Build and inspect
 
-1. Run the signed workflow manually from Actions → Build signed S.R. Developers Android APK and AAB → Run workflow, on the reviewed release branch after the PR is approved/merged as intended.
+1. Run the signed workflow manually from Actions → Build signed S.R. Developers Android APK and AAB → Run workflow, and select `release/dual-signed-apk-aab` in the branch selector. The workflow supports `workflow_dispatch`, so a signed validation build can be run while PR #63 remains Draft; do not merge solely to trigger signing.
 2. Confirm both APK and AAB build jobs pass.
 3. Download `SR-Developers-CRM-Android-signed-release`.
 4. Verify APK signature with `apksigner verify --verbose app-release.apk`.
