@@ -4,18 +4,18 @@ This checklist is for the first Google Play release. Keep the app's upload key p
 
 ## Current verified preparation
 
-- Latest CRM JavaScript syntax and regression workflow: PASS, GitHub Actions run `49455206148` (#17) on release commit `a0cf4e3636f1bee4237e1fef27e056037f2dbea8`; all 30 tests passed (0 failed). Job ID: `152238380328`.
-- Latest Android AAB preflight: PASS, run `49455206113` (#16) on the same release commit; Firebase Android JSON/package validation, Capacitor project creation/sync, API 36 enforcement, Gradle `bundleRelease`, AAB existence check, and artifact upload all passed. Job ID: `152238379606`.
-- AAB preflight artifact: ID `16838823739`, name `sr-crm-unsigned-aab-preflight`, 3,452,187 bytes; artifact ZIP SHA-256 `4e6c56d948f0ff20cdb280cabc5089d0659f34da4d270b376eb8aef34d56e2ba`; created `2026-12-15T03:29:14Z`, expires `2026-12-18T03:29:13Z` (inspection only; short retention). This digest identifies the uploaded artifact archive, not the AAB's standalone file checksum.
-- The AAB job log confirms Gradle ran `:app:signReleaseBundle`; the workflow does not inspect the AAB signer certificate or compare it with the owner's registered upload certificate. Treat the artifact as inspection-only; do not upload it to Play Console.
-- The CRM regression log reports 30/30 passing tests, but also prints expected mocked-environment warnings for local cache quota and realtime listener availability. Node emits module-type/punycode deprecation warnings, and GitHub reports Node.js 20 action-runtime deprecation warnings. The AAB build warns that the Android Gradle Plugin should be updated for compileSdk 36. These warnings did not fail the runs; track them separately from release gates.
-- These CI results confirm the Firebase configuration was available and validated during that run; they do not guarantee future secret availability or replace owner-side Firebase Console review.
-- The AAB from this preflight is inspection-only and is not approved for Play Console upload. Although the workflow is named “unsigned AAB preflight”, the recorded Gradle log includes `:app:signReleaseBundle`; this preflight does not inspect the AAB signing certificate or compare it with the owner's registered upload certificate. Therefore, do not assume the artifact is unsigned or correctly signed. On the owner-controlled signed release, verify the AAB with `jarsigner -verify -verbose -certs` and independently compare its signer certificate SHA-256 with the intended Play upload certificate before any upload.
-- GitHub Actions logs emit a Node.js 20 deprecation warning for the current `@v4` actions; it did not fail either run and is a maintenance item, not a release pass/fail gate.
+- **Signed Android release workflow: PASS**, GitHub Actions run `49490857133`, release branch commit `ccab9559afa7472dd2202552997e4b898ea9e23f`, job `152356906472`. The job completed all steps successfully: CRM JavaScript syntax, 30 regression tests, Firebase package validation, Capacitor Android project creation/sync, API 36 enforcement, keystore/alias validation, signed APK build, signed AAB build, APK/AAB signature verification, same-certificate comparison, checksums, and artifact upload.
+- **Signed artifact:** ID `16856216911`, name `SR-Developers-CRM-Android-signed-release`, 6,976,241 bytes; created `2026-12-15T07:47:52Z`, expires `2027-01-14T07:47:51Z`. Artifact ZIP SHA-256: `b423ff76e2c3eb855309654d3dacc0cc36dfc9c36aa602b8f1effd290efdf8b4`.
+- **APK file SHA-256:** `41e76ac25f2e261d1f05a5004b441984717657dc6b8b30ed519ce821be25ef8b`.
+- **AAB file SHA-256:** `a9f4906a1bce45d0f8f01e3a2c71eb144080b99ab3021e8048239b0cd3dbeb7f`.
+- **Signing certificate SHA-256:** `b347cf6f3b4db9e050bc47448a333788f997ac48895a847d9281f07fad5aee6b`. The workflow verified that APK and AAB use the same certificate. This matches the fingerprint supplied by the owner in the project conversation; Play Console upload-key registration must still be confirmed in the account before upload.
+- **CRM regression:** 30/30 tests passed, 0 failed. Job logs include expected mocked-environment warnings for local cache quota and realtime listener availability; these are not live-device tests.
+- **Firebase:** the workflow validated the Firebase Android JSON and package ID `in.srdevelopers.crm`; this does not prove end-to-end push delivery on a physical device.
+- **Important remaining gates:** install and test the APK on a real Android phone; verify login and each role; verify lead archive visibility and cloud sync; test FCM delivery; confirm Play Console app and upload-key status; complete internal testing. No Play Console upload or public release has been performed.
+- **Maintenance warnings:** Node/punycode deprecations, Android/Capacitor deprecated API notes, and GitHub Action runtime deprecation warnings did not fail the signed workflow. Track and update dependencies separately with their own CI validation.
 
-
-- Latest Actions logs (2026-12-15): CRM release preflight run `49455206148` passed all 30 regression tests (0 failed), job `152238380328`; AAB preflight run `49455206113` completed successfully, job `152238379606`. The AAB log explicitly runs `:app:signReleaseBundle`, so the job name does not establish that the artifact is unsigned. No certificate inspection or Play upload-certificate fingerprint comparison occurs in this preflight. Artifact ZIP digest and ID above are the latest for this run.
-- The latest test log also contains Node module-type and `punycode` deprecation warnings; the AAB log contains Java/Capacitor deprecated-API notes and GitHub Node.js 20 action-runtime deprecation notices. They did not fail these runs.
+Run link: https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49490857133
+Artifact link: https://github.com/srdeveloperstf2-sketch/SR-DEVELOPERS-/actions/runs/49490857133/artifacts/16856216911
 
 ## Laptop-only: create a new upload key
 
