@@ -1,4 +1,4 @@
-name: Build signed S.R. Developers Android APK
+name: Build signed S.R. Developers Android APK and AAB
 
 on:
   workflow_dispatch:
@@ -25,15 +25,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -81,6 +81,24 @@ jobs:
           if [ -f google-services.json ]; then
             cp google-services.json android/app/google-services.json
           fi
+      - name: Enforce Google Play API 36 target
+        run: |
+          set -euo pipefail
+          test -f android/variables.gradle
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('android/variables.gradle')
+          s=p.read_text()
+          for key,value in (('minSdkVersion',24),('compileSdkVersion',36),('targetSdkVersion',36)):
+              pattern=rf'(?m)^(\s*{key}\s*=\s*)\d+'
+              s,n=re.subn(pattern,lambda m: m.group(1)+str(value),s)
+              if n != 1:
+                  raise SystemExit(f'Expected exactly one {key} in android/variables.gradle; found {n}')
+          p.write_text(s)
+          print('Android compileSdkVersion and targetSdkVersion set to 36')
+          PY
+          grep -E 'compileSdkVersion|targetSdkVersion' android/variables.gradle
       - name: Sync Android project
         run: npx cap sync android
 
@@ -99,7 +117,7 @@ jobs:
             fi
           done
           # Normalize whitespace/newlines in the secret, then validate strict Base64.
-          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\\r\\n\\t ' | python3 -c 'import base64,sys; data=sys.stdin.buffer.read(); decoded=base64.b64decode(data, validate=True); sys.stdout.buffer.write(decoded)' > "$RUNNER_TEMP/sr-developers-release.jks"; then
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n\t ' | python3 -c 'import base64,sys; data=sys.stdin.buffer.read(); decoded=base64.b64decode(data, validate=True); sys.stdout.buffer.write(decoded)' > "$RUNNER_TEMP/sr-developers-release.jks"; then
             echo "::error::ANDROID_KEYSTORE_BASE64 is not valid Base64. Recreate the secret from the .jks/.keystore file using Base64 encoding; do not paste raw keystore text."
             exit 1
           fi
@@ -150,16 +168,66 @@ jobs:
           echo "::error::Signed release build failed after 3 attempts."
           exit 1
 
-      - name: Verify APK signature
+      - name: Build signed Android App Bundle
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          ./gradlew --no-daemon --stacktrace bundleRelease
+
+      - name: Verify APK and AAB signatures and calculate checksums
         run: |
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose "$APK"
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$AAB"
+          jarsigner -verify -verbose -certs "$AAB" >/dev/null
+          sha256sum "$APK" "$AAB" | tee android-release-sha256.txt
 
-      - name: Upload signed release APK
-        uses: actions/upload-artifact@v4
+      - name: Verify APK and AAB use the same upload certificate
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          APK_CERT="$RUNNER_TEMP/apk-cert.txt"
+          AAB_CERT="$RUNNER_TEMP/aab-cert.txt"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs "$APK" > "$APK_CERT"
+          keytool -printcert -jarfile "$AAB" > "$AAB_CERT"
+          python3 - "$APK_CERT" "$AAB_CERT" <<'PY'
+          import re,sys
+          def digest(path):
+              text=open(path,encoding='utf-8').read()
+              match=re.search(r'(?im)^.*SHA-?256(?: digest)?:\s*([0-9a-f:]{32,})\s*$',text)
+              if not match:
+                  raise SystemExit(f'Could not read SHA-256 signing certificate fingerprint from {path}')
+              return match.group(1).replace(':','').lower()
+          apk,aab=map(digest,sys.argv[1:])
+          if apk != aab:
+              raise SystemExit('APK and AAB signing certificate fingerprints do not match')
+          print('APK and AAB use the same signing certificate:',apk)
+          PY
+      - name: Record release metadata
+        run: |
+          {
+            echo "Repository: $GITHUB_REPOSITORY"
+            echo "Commit: $GITHUB_SHA"
+            echo "Workflow run: $GITHUB_RUN_ID"
+            echo "Package ID: in.srdevelopers.crm"
+            echo "Target SDK: 36"
+            echo "Built at (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > android-release-metadata.txt
+
+      - name: Upload signed APK, AAB and checksums
+        uses: actions/upload-artifact@v7
         with:
           name: SR-Developers-CRM-Android-signed-release
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+            android-release-sha256.txt
+            android-release-metadata.txt
           if-no-files-found: error
           retention-days: 30
