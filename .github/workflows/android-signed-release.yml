@@ -90,9 +90,9 @@ jobs:
           import re
           p=Path('android/variables.gradle')
           s=p.read_text()
-          for key in ('compileSdkVersion','targetSdkVersion'):
+          for key,value in (('minSdkVersion',24),('compileSdkVersion',36),('targetSdkVersion',36)):
               pattern=rf'(?m)^(\s*{key}\s*=\s*)\d+'
-              s,n=re.subn(pattern,rf'\g<1>36',s)
+              s,n=re.subn(pattern,lambda m: m.group(1)+str(value),s)
               if n != 1:
                   raise SystemExit(f'Expected exactly one {key} in android/variables.gradle; found {n}')
           p.write_text(s)
