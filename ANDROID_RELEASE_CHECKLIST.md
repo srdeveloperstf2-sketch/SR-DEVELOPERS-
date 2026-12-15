@@ -4,9 +4,9 @@ This checklist is for the first Google Play release. Keep the app's upload key p
 
 ## Current verified preparation
 
-- Latest CRM JavaScript syntax and regression workflow: PASS, GitHub Actions run `49409948950` (15 December 2026; all job steps passed).
-- Latest unsigned Android AAB preflight: PASS, run `49409948989`; Firebase Android JSON/package validation, Capacitor project creation/sync, API 36 enforcement, AAB compilation, file check, and artifact upload all passed.
-- Unsigned AAB artifact uploaded by run `49409948989`: artifact ID `16818031128`, name `sr-crm-unsigned-aab-preflight`, 3,452,187 bytes; expires `2026-12-17T22:35:14Z` (verification only; short retention).
+- Latest CRM JavaScript syntax and regression workflow: PASS, GitHub Actions run `49420687622` on commit `66780238ff1702aa698f1044e05a5d60d4849f09`; all 30 tests passed (0 failed), and all job steps completed successfully.
+- Latest unsigned Android AAB preflight: PASS, run `49420689838` on the same commit; Firebase Android JSON/package validation, Capacitor project creation/sync, API 36 enforcement, AAB compilation, file check, and artifact upload all passed.
+- Unsigned AAB artifact uploaded by run `49420689838`: artifact ID `16824986503`, name `sr-crm-unsigned-aab-preflight`, 3,452,187 bytes; artifact ZIP SHA-256 `a1926279d8ec7121e14f8cc11b34747a6f9e7f4d4862d5a813985ae3696abf0a`; expires `2026-12-17T23:35:49Z` (verification only; short retention). This digest identifies the uploaded artifact archive, not the AAB's standalone file checksum.
 - These CI results confirm the Firebase configuration was available and validated during that run; they do not guarantee future secret availability or replace owner-side Firebase Console review.
 - The unsigned AAB is for build verification only. It is not eligible for Play Console upload.
 - GitHub Actions logs emit a Node.js 20 deprecation warning for the current `@v4` actions; it did not fail either run and is a maintenance item, not a release pass/fail gate.
